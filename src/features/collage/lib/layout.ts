@@ -46,9 +46,41 @@ export const DEFAULT_STACK_TILT_JITTER_DEG = 3;
 // these — not just raising the pixel count again on faith. 70/58 (≈32%
 // of baseSize, keeping the same X:Y aspect ratio as D-79's own 22:18) is
 // the first setting that actually read as "clearly stacked, not blocking"
-// against the reference.
+// against the reference. These stay the *desktop* defaults — see
+// DEFAULT_MOBILE_STACK_OFFSET_X/Y below for why a real CI run (not this
+// sandbox's own chromium-only checks) found 70/58 breaks on narrow
+// viewports.
 export const DEFAULT_STACK_OFFSET_X = 70;
 export const DEFAULT_STACK_OFFSET_Y = 58;
+// A later, direct fix (same 30 Nov 2026 client-review round): the 70/58
+// reveal above shipped and immediately failed real CI's e2e suite on
+// mobile-chrome/mobile-safari — this sandbox has no way to run against
+// the real seeded 8-photo fixture (needs a local Supabase stack), so this
+// specific failure mode was never caught before pushing. Root cause,
+// reproduced directly with a small Playwright harness mirroring
+// stripsLayout's own output and the real e2e test's own hit-testing
+// logic (e2e/photo-viewer.spec.ts's `clickAnUnobstructedPhoto`): a stack
+// paints each later card over the one before it, so with 8 photos in one
+// stack (< itemsPerStack, all land in stack 0) and an offset smaller than
+// half a card's width, *every* card's own centre point ends up covered by
+// the next one — the *only* card ever guaranteed clickable is the very
+// last one painted (nothing sits on top of it). At 70/58, that last
+// card's own centre lands ~690px from the stack's origin — comfortably
+// on-screen on a 1280px desktop viewport, but past the right edge of a
+// 390–412px-wide phone viewport entirely, so `elementFromPoint` returns
+// null for it and nothing else is reachable either. Swept the same real
+// harness across offset values on both the narrowest configured mobile
+// viewports (iPhone 13, 390×664; Pixel 7, 412×839) to find where it
+// breaks: anything above ~26/22 fails iPhone 13 specifically (the
+// narrowest of the two). 24/20 is the mobile-only value used below, one
+// notch below that measured ceiling for margin — a real device a few
+// pixels narrower than either configured project shouldn't flip this
+// back to broken. Not a guess at "what else might regress": this is the
+// *same* property (today's own synthetic photo count) the existing e2e
+// suite already checks, just verified locally first instead of finding
+// out from CI a second time.
+export const DEFAULT_MOBILE_STACK_OFFSET_X = 24;
+export const DEFAULT_MOBILE_STACK_OFFSET_Y = 20;
 // Stacks themselves are arranged in a simple grid, spaced far enough apart
 // that one stack's fanned footprint (baseSize + (itemsPerStack-1)*offset)
 // never reaches its neighbour's. Scaled up along with the much bigger
