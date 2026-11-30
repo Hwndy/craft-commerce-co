@@ -1,11 +1,7 @@
 import { useIsMobile } from "@/hooks/use-mobile";
-import { siteMediaUrl } from "@/lib/storage";
 
-import { PriceTagLabel } from "./PriceTagLabel";
 import { WallProductCard, wallPosterUrl } from "./WallProductCard";
 import type { ProductNode } from "./lib/queries";
-
-const POSTER_RENDITION = "640";
 
 // The room's own geometry — a real 3D corner (two upright walls meeting at
 // 90°, one flat floor), built exactly to the owner's own spec rather than
@@ -17,134 +13,35 @@ const WALL_H = 470;
 const DEPTH = 760;
 const WIDTH = 980;
 
-// Client feedback, 18 Nov 2026 (docs/decisions.md D-78): "no belts on the
-// wall, only writing; true 3D depth with belts resting on the floor" and
-// "merge wall+floor into one shop space". Every product now rests on the
-// one floor plane — the walls are signage only (the back wall keeps the
-// shop's own title card; the right wall is now a plain, undecorated
-// surface). The room's real visual capacity — a 4-column, 2-row floor
-// grid holds this many belts cleanly — is now a *page* size, not a hard
-// cap (docs/decisions.md D-82): ShopRegion.tsx paginates the full,
-// ordered catalogue through this many at a time, instead of silently
-// routing everything past a fixed count to an external page. Confirmed
-// by real measured geometry (e2e/shop-geometry.spec.ts), not by eye —
-// the room is a true CSS `perspective` scene, so flat 2D pixel math
-// (column pitch vs. poster width) doesn't reliably predict the final
-// on-screen bounding boxes once perspective foreshortening applies; every
-// earlier "fits at N" claim here was an assumption, not a measurement.
-export const PRODUCTS_PER_PAGE = 8;
-
-interface FloorBeltProps {
-  node: ProductNode;
-  onOpen?: () => void;
-  left: number;
-  top: number;
-}
-
-/** A belt lying flat on the floor, with its round gold-ringed price sign
- * standing upright just behind it (closer to the wall, so it never covers
- * the belt — the owner's own spec: "smaller top = further from viewer"). */
-function FloorBelt({ node, onOpen, left, top }: FloorBeltProps) {
-  const posterPath = node.product.poster?.renditions[POSTER_RENDITION];
-  const posterSrc = posterPath ? siteMediaUrl(posterPath) : undefined;
-
-  return (
-    <>
-      {/* Sized and spaced by real measurement (e2e/shop-geometry.spec.ts),
-          not flat 2D pixel math (docs/decisions.md D-82) — this room is a
-          true CSS `perspective` scene, so a poster's local size and the
-          grid's local pitch don't map onto final on-screen bounding boxes
-          by simple rotated-rectangle arithmetic the way the previous fix
-          (190px, found in review, CodeRabbit, PR #30) assumed; foreshort-
-          ening also makes the *column* pitch shrink faster than the poster
-          width as column index increases, so a uniform local pitch that's
-          merely "wider than one poster" at column 0 can still overlap at
-          column 3. These values were increased/shrunk until the e2e spec's
-          real getBoundingClientRect() measurements showed zero overlap
-          across every column and row this grid actually renders — *and*
-          every poster/badge stays inside this scene's own clipped box
-          (found in review, CodeRabbit, PR #36: an earlier, much larger
-          pitch killed the overlap but pushed row 2's posters far enough
-          down/right that they were clipped by this component's own
-          `overflow-hidden`, invisible and unclickable despite being "on"
-          the page — the overlap check alone never caught that, only a
-          separate containment check against the scene's real rendered
-          box does). */}
-      <div
-        aria-hidden="true"
-        data-testid={`floor-poster-${node.nodeId}`}
-        className="absolute h-[72px] w-[90px] overflow-hidden rounded-md bg-white shadow-lg"
-        style={{ left, top, transform: "rotate(6deg)" }}
-      >
-        <div
-          className="h-full w-full bg-black/10 bg-cover bg-center"
-          style={posterSrc ? { backgroundImage: `url(${posterSrc})` } : undefined}
-        />
-      </div>
-      <div
-        className="absolute h-[150px] w-[150px]"
-        style={{
-          left: left + 30,
-          top: top - 60,
-          transformOrigin: "50% 100%",
-          transform: "translateY(-150px) rotateX(-90deg)",
-        }}
-      >
-        <PriceTagLabel
-          name={node.product.name}
-          price={node.product.priceAmount}
-          currency={node.product.priceCurrency}
-          status={node.product.status}
-          description={node.product.description}
-          layout="floor"
-          onClick={onOpen}
-          className="h-full w-full"
-        />
-      </div>
-    </>
-  );
-}
-
-export interface ShopRoomSceneProps {
-  /** This page's floor products (D-78: everything defaulted here). */
-  floorNodes: ProductNode[];
-  /** Concept revival of wall-mounted products (docs/decisions.md) —
-   * unpaginated; only the first BACK_WALL_CAPACITY + RIGHT_WALL_CAPACITY
-   * render (see the comment above those constants). Defaults to none, so
-   * existing callers that only know about the floor keep working as-is. */
-  wallNodes?: ProductNode[];
-  onOpenProduct?: (slug: string) => void;
-  /** 0-indexed current page and the total page count, for the Prev/Next
-   * controls (docs/decisions.md D-82) — hidden entirely when there's only
-   * one page, same spirit as the old overflow buttons only appearing once
-   * there was somewhere else to go. */
-  page: number;
-  totalPages: number;
-  onPrevPage?: () => void;
-  onNextPage?: () => void;
-}
-
-const FLOOR_COLUMNS = PRODUCTS_PER_PAGE;
-const FLOOR_CELL_WIDTH = 260;
-const FLOOR_CELL_HEIGHT = 380;
-const FLOOR_ORIGIN_X = 10;
-const FLOOR_ORIGIN_Y = 200;
-
-// Client-review concept (docs/decisions.md): a first-pass layout, not yet
-// tuned against real measured geometry the way the floor grid's own
-// pitch was (e2e/shop-geometry.spec.ts) — this caps at however many
-// cards fit one row on the back wall (clear of the title card) plus two
-// rows on the right wall, and simply doesn't render the rest yet. Worth
-// a real geometry pass, same as the floor got, once this direction is
-// actually approved rather than still a "does this look right" check.
+// Client-review concept, second update (docs/decisions.md): the client
+// confirmed the wall-card look (first added alongside the floor) and
+// asked to go further — move every product onto the wall and leave the
+// floor empty, reversing D-78 a second time rather than running both
+// surfaces at once. Capacity is one row each on the back wall and the
+// right wall — measured directly (e2e/shop-geometry.spec.ts) rather than
+// assumed, including on this project's own mobile viewport (the room's
+// own extra scale(0.55) transform there, ShopRoomScene's anchorTransform,
+// changes the perspective math enough that desktop-clean spacing isn't
+// automatically mobile-clean too). A second row on the right wall was
+// tried first and measured clean on desktop chromium, but overlapped on
+// mobile-chrome — one row each, kept simple, passes on both.
 const WALL_CARD_W = 170;
 const WALL_CARD_H = 200;
 const BACK_WALL_CAPACITY = 4;
 const BACK_WALL_Y = 220;
 const BACK_WALL_X = [40, 270, 500, 730];
-const RIGHT_WALL_CAPACITY = 8;
-const RIGHT_WALL_X = [20, 205, 390, 575];
-const RIGHT_WALL_Y = [30, 250];
+const RIGHT_WALL_CAPACITY = 3;
+const RIGHT_WALL_X = [20, 280, 540];
+const RIGHT_WALL_Y = [120];
+
+// A *page* size now, not a hard cap (docs/decisions.md D-82's own
+// reasoning, carried over from the floor grid to the wall): ShopRegion.tsx
+// paginates the full, ordered catalogue through this many at a time.
+// Measured directly against this file's own real rendered geometry
+// (e2e/shop-geometry.spec.ts), same discipline the floor grid got before
+// it — the room is a true CSS `perspective` scene, so flat 2D pixel math
+// doesn't reliably predict final on-screen bounding boxes.
+export const PRODUCTS_PER_PAGE = BACK_WALL_CAPACITY + RIGHT_WALL_CAPACITY;
 
 interface WallCardsProps {
   nodes: ProductNode[];
@@ -178,6 +75,21 @@ function WallCards({ nodes, xs, ys, onOpenProduct }: WallCardsProps) {
   );
 }
 
+export interface ShopRoomSceneProps {
+  /** This page's products — all on the wall now (see this file's own
+   * header comment). */
+  nodes: ProductNode[];
+  onOpenProduct?: (slug: string) => void;
+  /** 0-indexed current page and the total page count, for the Prev/Next
+   * controls (docs/decisions.md D-82) — hidden entirely when there's only
+   * one page, same spirit as the old overflow buttons only appearing once
+   * there was somewhere else to go. */
+  page: number;
+  totalPages: number;
+  onPrevPage?: () => void;
+  onNextPage?: () => void;
+}
+
 /**
  * The Product Display's own 3D room corner (docs/decisions.md D-71,
  * client feedback Step 7, third correction) — built to the owner's own
@@ -191,20 +103,21 @@ function WallCards({ nodes, xs, ys, onOpenProduct }: WallCardsProps) {
  * is a third plane hinged flat off the back wall's bottom edge
  * (rotateX(90deg)) — not two differently-coloured walls stacked over a
  * trapezoid, which is the one thing corrected twice already.
+ *
+ * Products render on the two wall planes now, not the floor (client-
+ * review concept, docs/decisions.md): D-78 (18 Nov 2026) had moved every
+ * product onto the floor and left both walls as plain signage; a first
+ * concept update put a `WallProductCard` grid back on the walls alongside
+ * the floor's own unchanged grid; this second update removes the floor's
+ * own products entirely, so the floor is now the empty, undecorated plane
+ * the walls used to be under D-78 — the two surfaces have fully swapped
+ * roles twice over.
  */
-export function ShopRoomScene({
-  floorNodes,
-  wallNodes = [],
-  onOpenProduct,
-  page,
-  totalPages,
-  onPrevPage,
-  onNextPage,
-}: ShopRoomSceneProps) {
+export function ShopRoomScene({ nodes, onOpenProduct, page, totalPages, onPrevPage, onNextPage }: ShopRoomSceneProps) {
   const isMobile = useIsMobile();
   const anchorTransform = `translateZ(-760px) rotateX(-16deg) rotateY(38deg)${isMobile ? " scale(0.55)" : ""}`;
-  const backWallNodes = wallNodes.slice(0, BACK_WALL_CAPACITY);
-  const rightWallNodes = wallNodes.slice(BACK_WALL_CAPACITY, BACK_WALL_CAPACITY + RIGHT_WALL_CAPACITY);
+  const backWallNodes = nodes.slice(0, BACK_WALL_CAPACITY);
+  const rightWallNodes = nodes.slice(BACK_WALL_CAPACITY, BACK_WALL_CAPACITY + RIGHT_WALL_CAPACITY);
 
   return (
     // White, not bg-shop-cream (docs/decisions.md): this fallback is only a
@@ -227,9 +140,7 @@ export function ShopRoomScene({
         }}
       >
         {/* Back/left wall — sits in the anchor's own plane (z = 0), facing
-            the viewer directly; no transform of its own beyond that. The
-            shop's own title card is the only thing on it now (D-78): no
-            belts, no "The wall" label. */}
+            the viewer directly; no transform of its own beyond that. */}
         <div
           className="absolute bg-shop-wall-back shadow-[inset_40px_0_60px_-10px_rgba(120,40,60,0.12)]"
           style={{ left: -WIDTH, top: 0, width: WIDTH, height: WALL_H }}
@@ -262,12 +173,10 @@ export function ShopRoomScene({
           <div aria-hidden="true" className="absolute inset-x-0 bottom-0 h-3.5 bg-[#C98F9C]" />
         </div>
 
-        {/* Floor — hinged flat off the back wall's own bottom edge. D-78
-            moved every product here ("true 3D depth with belts resting on
-            the floor"); the client-review concept above puts `wallNodes`
-            back on the two walls, in the new card style, while floor
-            products keep this exact unchanged 4-column grid (docs/
-            decisions.md) — nothing below this comment changed. */}
+        {/* Floor — hinged flat off the back wall's own bottom edge. Empty
+            now (see this file's own header comment) — kept as a plain,
+            undecorated plane rather than removed outright, the same
+            treatment D-78 originally gave the walls. */}
         <div
           className="absolute bg-shop-floor shadow-[inset_0_40px_60px_-10px_rgba(120,40,60,0.12)]"
           style={{
@@ -277,19 +186,8 @@ export function ShopRoomScene({
             height: DEPTH,
             transformOrigin: "100% 0",
             transform: "rotateX(90deg)",
-            transformStyle: "preserve-3d",
           }}
-        >
-          {floorNodes.map((node, index) => (
-            <FloorBelt
-              key={node.nodeId}
-              node={node}
-              onOpen={onOpenProduct ? () => onOpenProduct(node.product.slug) : undefined}
-              left={FLOOR_ORIGIN_X + (index % FLOOR_COLUMNS) * FLOOR_CELL_WIDTH}
-              top={FLOOR_ORIGIN_Y + Math.floor(index / FLOOR_COLUMNS) * FLOOR_CELL_HEIGHT}
-            />
-          ))}
-        </div>
+        />
       </div>
       {/* A real sibling of the anchor div above — not nested inside it at
           any level — so this has no 3D transform of its own and isn't

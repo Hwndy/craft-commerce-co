@@ -61,25 +61,34 @@ function latestProps() {
   return sceneSpy.mock.calls.at(-1)![0];
 }
 
-// Client-review concept, update (docs/decisions.md): the wall and floor
-// used to be pooled into one combined, paginated list (D-78/D-82) — the
-// wall now goes to ShopRoomScene on its own, unpaginated; only the floor
-// still paginates, and only over its own nodes, not the two zones mixed
-// together.
-describe("ShopRegion floor pagination (docs/decisions.md D-82)", () => {
-  it("passes every floor product straight through on a single page when under PRODUCTS_PER_PAGE", () => {
-    mockRegions(nodes(2, "wall-"), nodes(2, "floor-"));
+// Client-review concept, second update (docs/decisions.md): back to one
+// pooled, paginated list (same shape D-78 originally had) — the two
+// admin-side queries/zones are unaffected, only ShopRoomScene now draws
+// the pooled result on the walls instead of the floor.
+describe("ShopRegion pagination (docs/decisions.md D-82)", () => {
+  it("passes every product straight through on a single page when under PRODUCTS_PER_PAGE", () => {
+    mockRegions(nodes(2, "wall-"), nodes(2, "floor-", 2));
     render(<ShopRegion title="Shop" centerX={0} centerY={0} />);
 
     const props = latestProps();
-    expect(props.floorNodes).toHaveLength(2);
+    expect(props.nodes).toHaveLength(4);
     expect(props.page).toBe(0);
     expect(props.totalPages).toBe(1);
   });
 
-  it("orders the floor's own nodes by product.sortOrder", () => {
-    // Deliberately seeded so the query's own order doesn't match sortOrder.
-    const floor = [product("floor-a", 1), product("floor-b", 0)].map((p, i) => ({
+  it("orders the combined wall+floor catalogue by product.sortOrder, not by zone", () => {
+    // Deliberately seeded so neither zone's own query order matches the
+    // real display order — only sortOrder should decide it.
+    const wall = [product("wall-a", 3), product("wall-b", 0)].map((p, i) => ({
+      nodeId: `wall-${i}`,
+      x: 0,
+      y: 0,
+      width: 0,
+      height: 0,
+      rotation: 0,
+      product: p,
+    }));
+    const floor = [product("floor-a", 1), product("floor-b", 2)].map((p, i) => ({
       nodeId: `floor-${i}`,
       x: 0,
       y: 0,
@@ -88,28 +97,31 @@ describe("ShopRegion floor pagination (docs/decisions.md D-82)", () => {
       rotation: 0,
       product: p,
     }));
-    mockRegions([], floor);
+    mockRegions(wall, floor);
     render(<ShopRegion title="Shop" centerX={0} centerY={0} />);
 
-    expect(latestProps().floorNodes.map((n: ProductNode) => n.product.name)).toEqual(["floor-b", "floor-a"]);
+    expect(latestProps().nodes.map((n: ProductNode) => n.product.name)).toEqual([
+      "wall-b",
+      "floor-a",
+      "floor-b",
+      "wall-a",
+    ]);
   });
 
-  it("paginates once the floor catalogue alone exceeds PRODUCTS_PER_PAGE, and Prev/Next page through it — unaffected by how many wall products there are", () => {
-    mockRegions(nodes(20, "wall-"), nodes(PRODUCTS_PER_PAGE + 1, "floor-"));
+  it("paginates once the combined catalogue exceeds PRODUCTS_PER_PAGE, and Prev/Next page through it", () => {
+    mockRegions(nodes(PRODUCTS_PER_PAGE, "wall-"), nodes(1, "floor-", PRODUCTS_PER_PAGE));
     render(<ShopRegion title="Shop" centerX={0} centerY={0} />);
 
     let props = latestProps();
     expect(props.totalPages).toBe(2);
     expect(props.page).toBe(0);
-    expect(props.floorNodes).toHaveLength(PRODUCTS_PER_PAGE);
-    expect(props.floorNodes.map((n: ProductNode) => n.nodeId)).not.toContain(`floor-${PRODUCTS_PER_PAGE}`);
-    // The wall is unpaginated — ShopRoomScene gets the whole thing every time.
-    expect(props.wallNodes).toHaveLength(20);
+    expect(props.nodes).toHaveLength(PRODUCTS_PER_PAGE);
+    expect(props.nodes.map((n: ProductNode) => n.nodeId)).not.toContain("floor-0");
 
     act(() => props.onNextPage());
     props = latestProps();
     expect(props.page).toBe(1);
-    expect(props.floorNodes.map((n: ProductNode) => n.nodeId)).toEqual([`floor-${PRODUCTS_PER_PAGE}`]);
+    expect(props.nodes.map((n: ProductNode) => n.nodeId)).toEqual(["floor-0"]);
 
     act(() => props.onPrevPage());
     props = latestProps();
@@ -118,9 +130,9 @@ describe("ShopRegion floor pagination (docs/decisions.md D-82)", () => {
 
   // Same reasoning as D-78's original version of this test (found in
   // review, CodeRabbit, PR #30): the two queries settle independently, so
-  // computing either list before both have resolved could render a page
-  // that's about to change under a visitor's hands the instant the slower
-  // query catches up.
+  // computing the combined, paginated list before both have resolved could
+  // render a page that's about to change under a visitor's hands the
+  // instant the slower query catches up.
   it("renders nothing until both the wall and floor queries have settled", () => {
     useProductNodes.mockImplementation((region: string) =>
       region === "shop-wall" ? { data: undefined, isLoading: true } : { data: nodes(3, "floor-"), isLoading: false }
@@ -128,8 +140,7 @@ describe("ShopRegion floor pagination (docs/decisions.md D-82)", () => {
     render(<ShopRegion title="Shop" centerX={0} centerY={0} />);
 
     const props = latestProps();
-    expect(props.floorNodes).toEqual([]);
-    expect(props.wallNodes).toEqual([]);
+    expect(props.nodes).toEqual([]);
     expect(props.totalPages).toBe(1);
   });
 });

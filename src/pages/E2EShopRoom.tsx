@@ -146,7 +146,7 @@ export default function E2EShopRoom() {
           style={{ position: "absolute", left: regionX, top: regionY, width: SCENE_WIDTH, height: SCENE_HEIGHT }}
         >
           <ShopRoomScene
-            floorNodes={shownNodes}
+            nodes={shownNodes}
             page={currentPage}
             totalPages={totalPages}
             onPrevPage={() => setPage((p) => Math.max(0, p - 1))}

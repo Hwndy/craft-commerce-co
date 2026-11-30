@@ -40,20 +40,17 @@ function byDisplayOrder(a: ProductNode, b: ProductNode): number {
  * physical region now, rather than mounting a duplicate for the second
  * one to fly to.
  *
- * Client feedback, 18 Nov 2026 (docs/decisions.md D-78): "no belts on the
- * wall... merge wall+floor into one shop space." The two admin-side
- * product queries below (by `canvas_nodes.region`) stay exactly as they
- * were — that's still how an admin categorises a product.
- *
- * **Client-review concept, update (docs/decisions.md):** the client liked
- * ConceptProductPanel.tsx's card look and asked for it back on the wall,
- * specifically — floor stays exactly as D-78/D-82 already left it
- * (unchanged pagination over `floorNodes` alone now, not the two zones
- * pooled together), while `wallNodes` goes to `ShopRoomScene` separately,
- * unpaginated, for its own new wall-card rendering. D-82's own "paginate
- * the real catalogue instead of hard-capping it" reasoning still applies
- * to the floor; the wall doesn't paginate yet in this concept pass (see
- * ShopRoomScene.tsx's own BACK_WALL_CAPACITY/RIGHT_WALL_CAPACITY comment).
+ * **Client-review concept, second update (docs/decisions.md):** D-78
+ * pooled both admin zones into one combined, paginated list rendered on
+ * the floor; a first concept update split that back into separate
+ * `wallNodes`/`floorNodes`, paginating the floor alone while the wall
+ * stayed unpaginated; this update pools the two zones back into one list
+ * again, same as D-78 did — the difference is only where `ShopRoomScene`
+ * renders that pooled list now (the two walls, not the floor). The two
+ * admin-side queries below (by `canvas_nodes.region`) are unaffected
+ * either way — that's still how an admin categorises a product, and
+ * which physical surface the room draws it on has never depended on
+ * that category once D-78 first pooled the two.
  */
 export function ShopRegion({ title, centerX, centerY, onOpenProduct }: ShopRegionProps) {
   const { data: wallNodes, isLoading: isWallLoading } = useProductNodes("shop-wall");
@@ -62,18 +59,17 @@ export function ShopRegion({ title, centerX, centerY, onOpenProduct }: ShopRegio
 
   // Same reasoning as the old capacity split (found in review, CodeRabbit,
   // PR #30): the two queries settle independently, so computing the
-  // paginated list before both have resolved could render a page that's
-  // about to change under a visitor's hands the instant the slower query
-  // catches up. Nothing renders until both are settled — the same
-  // "nothing published here yet" state this room already shows before
-  // any data arrives.
+  // combined, paginated list before both have resolved could render a
+  // page that's about to change under a visitor's hands the instant the
+  // slower query catches up. Nothing renders until both are settled —
+  // the same "nothing published here yet" state this room already shows
+  // before any data arrives.
   const bothSettled = !isWallLoading && !isFloorLoading;
-  const sortedFloorNodes = bothSettled ? [...(floorNodes ?? [])].sort(byDisplayOrder) : [];
-  const sortedWallNodes = bothSettled ? [...(wallNodes ?? [])].sort(byDisplayOrder) : [];
+  const allNodes = bothSettled ? [...(wallNodes ?? []), ...(floorNodes ?? [])].sort(byDisplayOrder) : [];
 
-  const totalPages = Math.max(1, Math.ceil(sortedFloorNodes.length / PRODUCTS_PER_PAGE));
+  const totalPages = Math.max(1, Math.ceil(allNodes.length / PRODUCTS_PER_PAGE));
   const currentPage = Math.min(page, totalPages - 1);
-  const shownFloorNodes = sortedFloorNodes.slice(currentPage * PRODUCTS_PER_PAGE, (currentPage + 1) * PRODUCTS_PER_PAGE);
+  const shownNodes = allNodes.slice(currentPage * PRODUCTS_PER_PAGE, (currentPage + 1) * PRODUCTS_PER_PAGE);
 
   return (
     <Region
@@ -85,8 +81,7 @@ export function ShopRegion({ title, centerX, centerY, onOpenProduct }: ShopRegio
       height={SCENE_HEIGHT}
     >
       <ShopRoomScene
-        floorNodes={shownFloorNodes}
-        wallNodes={sortedWallNodes}
+        nodes={shownNodes}
         onOpenProduct={onOpenProduct}
         page={currentPage}
         totalPages={totalPages}

@@ -8,6 +8,14 @@ import { test, expect, type Page, type Locator } from "@playwright/test";
  * This measures real, rendered `getBoundingClientRect()`s (jsdom/Vitest
  * can't: no real layout engine) via src/pages/E2EShopRoom.tsx, a synthetic-
  * data-only route that needs no local Supabase stack.
+ *
+ * Client-review concept, second update (docs/decisions.md): products now
+ * render as `WallProductCard`s on the two walls, not as floor posters —
+ * this file measures those wall cards instead. Each card is one real
+ * `<button>` (image + name + price + status together), unlike the floor's
+ * own two separate overlap-candidate elements (a plain poster div plus a
+ * separate price-tag button), so there's one rect per product now, not
+ * two.
  */
 
 interface Rect {
@@ -28,19 +36,15 @@ function overlaps(a: Rect, b: Rect): boolean {
   );
 }
 
-async function floorRects(page: Page): Promise<{ label: string; rect: Rect }[]> {
-  const posters = page.locator('[data-testid^="floor-poster-"]');
-  const badges = page.getByRole("button", { name: /^Synthetic Belt No\./ });
-
+async function wallRects(page: Page): Promise<{ label: string; rect: Rect }[]> {
+  const cards = page.getByRole("button", { name: /^Synthetic Belt No\./ });
   const results: { label: string; rect: Rect }[] = [];
-  for (const locator of [posters, badges]) {
-    const count = await locator.count();
-    for (let i = 0; i < count; i += 1) {
-      const el = locator.nth(i);
-      const label = (await el.getAttribute("data-testid")) ?? (await el.textContent()) ?? `item-${i}`;
-      const box = await el.boundingBox();
-      if (box) results.push({ label, rect: box });
-    }
+  const count = await cards.count();
+  for (let i = 0; i < count; i += 1) {
+    const el = cards.nth(i);
+    const label = (await el.textContent()) ?? `item-${i}`;
+    const box = await el.boundingBox();
+    if (box) results.push({ label, rect: box });
   }
   return results;
 }
@@ -139,36 +143,36 @@ test.describe("Shop room geometry (docs/decisions.md D-82)", () => {
     await assertWithinRealCameraFrame(page);
   });
 
-  test("a full page (PRODUCTS_PER_PAGE products) renders with zero overlap and no pagination controls", async ({
+  test("a full page (PRODUCTS_PER_PAGE products, across both walls) renders with zero overlap and no pagination controls", async ({
     page,
   }) => {
-    await page.goto("/e2e/shop-room?total=8");
-    const belts = page.getByRole("button", { name: /^Synthetic Belt No\./ });
-    await expect(belts).toHaveCount(8);
+    await page.goto("/e2e/shop-room?total=7");
+    const cards = page.getByRole("button", { name: /^Synthetic Belt No\./ });
+    await expect(cards).toHaveCount(7);
 
-    const rects = await floorRects(page);
+    const rects = await wallRects(page);
     assertNoOverlap(rects);
     await assertWithinScene(page, rects);
     await expect(pageIndicator(page)).not.toBeVisible();
   });
 
   test("one product past a full page paginates instead of overlapping, and Prev/Next work", async ({ page }) => {
-    await page.goto("/e2e/shop-room?total=9");
+    await page.goto("/e2e/shop-room?total=8");
 
     await expect(pageIndicator(page)).toHaveText("Page 1 of 2");
-    let belts = page.getByRole("button", { name: /^Synthetic Belt No\./ });
-    await expect(belts).toHaveCount(8);
-    await expect(belts.filter({ hasText: "Synthetic Belt No.9" })).toHaveCount(0);
-    let rects = await floorRects(page);
+    let cards = page.getByRole("button", { name: /^Synthetic Belt No\./ });
+    await expect(cards).toHaveCount(7);
+    await expect(cards.filter({ hasText: /Synthetic Belt No\.8(?!\d)/ })).toHaveCount(0);
+    let rects = await wallRects(page);
     assertNoOverlap(rects);
     await assertWithinScene(page, rects);
 
     await page.getByRole("button", { name: "Next products" }).click();
     await expect(pageIndicator(page)).toHaveText("Page 2 of 2");
-    belts = page.getByRole("button", { name: /^Synthetic Belt No\./ });
-    await expect(belts).toHaveCount(1);
-    await expect(belts.filter({ hasText: "Synthetic Belt No.9" })).toHaveCount(1);
-    rects = await floorRects(page);
+    cards = page.getByRole("button", { name: /^Synthetic Belt No\./ });
+    await expect(cards).toHaveCount(1);
+    await expect(cards.filter({ hasText: /Synthetic Belt No\.8(?!\d)/ })).toHaveCount(1);
+    rects = await wallRects(page);
     assertNoOverlap(rects);
     await assertWithinScene(page, rects);
     await expect(page.getByRole("button", { name: "Next products" })).toBeDisabled();
@@ -178,34 +182,39 @@ test.describe("Shop room geometry (docs/decisions.md D-82)", () => {
     await expect(page.getByRole("button", { name: "Previous products" })).toBeDisabled();
   });
 
-  test("a large synthetic catalogue (20 products) still renders every page with zero overlap", async ({ page }) => {
-    await page.goto("/e2e/shop-room?total=20");
+  test("a large synthetic catalogue (30 products) still renders every page with zero overlap", async ({ page }) => {
+    await page.goto("/e2e/shop-room?total=30");
 
     // Expected belt numbers per page (1-indexed, matching E2EShopRoom.tsx's
-    // "Synthetic Belt No.N" naming) — found in review (CodeRabbit, PR #36):
-    // an empty page would still pass the geometry checks below (zero rects
-    // is trivially non-overlapping and contained), so this also has to
-    // confirm each page actually holds the products it's supposed to.
+    // "Synthetic Belt No.N" naming), 7 per page (back wall + right wall
+    // capacity) — found in review (CodeRabbit, PR #36): an empty page
+    // would still pass the geometry checks below (zero rects is trivially
+    // non-overlapping and contained), so this also has to confirm each
+    // page actually holds the products it's supposed to.
     const expectedBeltsByPage = [
-      Array.from({ length: 8 }, (_, i) => i + 1),
-      Array.from({ length: 8 }, (_, i) => i + 9),
-      Array.from({ length: 4 }, (_, i) => i + 17),
+      Array.from({ length: 7 }, (_, i) => i + 1),
+      Array.from({ length: 7 }, (_, i) => i + 8),
+      Array.from({ length: 7 }, (_, i) => i + 15),
+      Array.from({ length: 7 }, (_, i) => i + 22),
+      Array.from({ length: 2 }, (_, i) => i + 29),
     ];
 
-    await expect(pageIndicator(page)).toHaveText("Page 1 of 3");
-    for (let expectedPage = 1; expectedPage <= 3; expectedPage += 1) {
-      await expect(pageIndicator(page)).toHaveText(`Page ${expectedPage} of 3`);
-      const belts = page.getByRole("button", { name: /^Synthetic Belt No\./ });
-      const expectedNames = expectedBeltsByPage[expectedPage - 1].map((n) => `Synthetic Belt No.${n}`);
-      await expect(belts).toHaveCount(expectedNames.length);
-      for (const name of expectedNames) {
-        await expect(belts.filter({ hasText: name })).toHaveCount(1);
+    await expect(pageIndicator(page)).toHaveText("Page 1 of 5");
+    for (let expectedPage = 1; expectedPage <= 5; expectedPage += 1) {
+      await expect(pageIndicator(page)).toHaveText(`Page ${expectedPage} of 5`);
+      const cards = page.getByRole("button", { name: /^Synthetic Belt No\./ });
+      const expectedNumbers = expectedBeltsByPage[expectedPage - 1];
+      await expect(cards).toHaveCount(expectedNumbers.length);
+      for (const n of expectedNumbers) {
+        // (?!\d): a plain substring hasText for e.g. "No.1" would also
+        // match "No.10"/"No.11" etc. wherever both land on the same page.
+        await expect(cards.filter({ hasText: new RegExp(`Synthetic Belt No\\.${n}(?!\\d)`) })).toHaveCount(1);
       }
 
-      const rects = await floorRects(page);
+      const rects = await wallRects(page);
       assertNoOverlap(rects);
       await assertWithinScene(page, rects);
-      if (expectedPage < 3) {
+      if (expectedPage < 5) {
         await page.getByRole("button", { name: "Next products" }).click();
       }
     }
