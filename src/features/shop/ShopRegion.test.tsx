@@ -61,10 +61,11 @@ function latestProps() {
   return sceneSpy.mock.calls.at(-1)![0];
 }
 
+// Client-review concept, second update (docs/decisions.md): back to one
+// pooled, paginated list (same shape D-78 originally had) — the two
+// admin-side queries/zones are unaffected, only ShopRoomScene now draws
+// the pooled result on the walls instead of the floor.
 describe("ShopRegion pagination (docs/decisions.md D-82)", () => {
-  // The room now scales to the real catalogue instead of hard-capping it
-  // (D-82 superseded D-78's ROOM_CAPACITY/overflow split) — under one
-  // page's worth, everything shows on page 1 with no pagination controls.
   it("passes every product straight through on a single page when under PRODUCTS_PER_PAGE", () => {
     mockRegions(nodes(2, "wall-"), nodes(2, "floor-", 2));
     render(<ShopRegion title="Shop" centerX={0} centerY={0} />);
@@ -142,5 +143,4 @@ describe("ShopRegion pagination (docs/decisions.md D-82)", () => {
     expect(props.nodes).toEqual([]);
     expect(props.totalPages).toBe(1);
   });
-
 });
