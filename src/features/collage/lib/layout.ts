@@ -33,24 +33,38 @@ export const DEFAULT_SIZE_JITTER = 0.12;
 export const DEFAULT_ITEMS_PER_STACK = 20;
 export const DEFAULT_STACK_TILT_DEG = -6;
 export const DEFAULT_STACK_TILT_JITTER_DEG = 3;
-// Client feedback, 21 Nov 2026 (docs/decisions.md D-79): "there should be
-// more spacing on that diagonal arrangement" — re-checked directly against
-// the owner's own freeform reference image (the same "IDEA 1" sketch D-62
-// already cites), which this confirms also used before: deliberately less
-// than baseSize so consecutive cards still overlap into a fanned-deck
-// look (unlike DEFAULT_RADIUS_STEP above, tuned for the opposite), just
-// not as tightly as before.
-export const DEFAULT_STACK_OFFSET_X = 22;
-export const DEFAULT_STACK_OFFSET_Y = 18;
+// Client feedback, 30 Nov 2026 (docs/decisions.md): re-sent the exact same
+// "IDEA 1" reference image again (D-62/D-79 already cite it) and said the
+// photos still block each other — "each photos not blocking the other
+// photo". D-79's own "more spacing" pass (16 → 22/18) turned out not to be
+// nearly enough: at baseSize=220, 22/18px is only a ~10% reveal per card,
+// nowhere near the reference's own clearly-legible ~30%+ per-card reveal.
+// Checked directly, not re-guessed a third time: rendered this exact
+// layout math (a small standalone HTML/JS mirror of this function, no
+// React/Supabase needed) at both the old and new values and compared the
+// screenshots side by side against the reference image before picking
+// these — not just raising the pixel count again on faith. 70/58 (≈32%
+// of baseSize, keeping the same X:Y aspect ratio as D-79's own 22:18) is
+// the first setting that actually read as "clearly stacked, not blocking"
+// against the reference.
+export const DEFAULT_STACK_OFFSET_X = 70;
+export const DEFAULT_STACK_OFFSET_Y = 58;
 // Stacks themselves are arranged in a simple grid, spaced far enough apart
 // that one stack's fanned footprint (baseSize + (itemsPerStack-1)*offset)
-// never reaches its neighbour's — widened along with the offsets above so
-// that margin doesn't shrink (at itemsPerStack=20: footprint goes from
-// baseSize+19*16=524 to baseSize+19*22=638, so the old 650 column spacing
-// would have left only 12px of clearance).
+// never reaches its neighbour's. Scaled up along with the much bigger
+// offsets above, not left at their old values: at itemsPerStack=20, the
+// footprint went from baseSize+19*22=638 (old) to baseSize+19*70=1550 (new)
+// horizontally, and baseSize+19*18=562 to baseSize+19*58=1322 vertically —
+// the old 780/680 spacing would now collide stacks into each other.
+// 1700/1470 keeps roughly the same ~150px clearance margin the old values
+// had, confirmed by rendering the full stack grid and checking by eye for
+// any stack's own fanned footprint reaching its neighbour's (this is a
+// world-space canvas region, not a fixed viewport, so a bigger grid is
+// free to grow — the Board's own pan/zoom already handles arbitrary
+// region sizes elsewhere, e.g. phyllotaxisLayout's own spiral).
 export const DEFAULT_STACKS_PER_ROW = 3;
-export const DEFAULT_STACK_COL_SPACING = 780;
-export const DEFAULT_STACK_ROW_SPACING = 680;
+export const DEFAULT_STACK_COL_SPACING = 1700;
+export const DEFAULT_STACK_ROW_SPACING = 1470;
 // The real root cause of a CI-only obstruction failure (docs/decisions.md's
 // "seventh correction" — found after two earlier, wrong diagnoses chasing
 // a "camera race" that never existed): "collage" is deliberately NOT a
