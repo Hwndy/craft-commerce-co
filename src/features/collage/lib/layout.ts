@@ -81,22 +81,49 @@ export const DEFAULT_STACK_OFFSET_Y = 58;
 // out from CI a second time.
 export const DEFAULT_MOBILE_STACK_OFFSET_X = 24;
 export const DEFAULT_MOBILE_STACK_OFFSET_Y = 20;
-// Stacks themselves are arranged in a simple grid, spaced far enough apart
-// that one stack's fanned footprint (baseSize + (itemsPerStack-1)*offset)
-// never reaches its neighbour's. Scaled up along with the much bigger
-// offsets above, not left at their old values: at itemsPerStack=20, the
-// footprint went from baseSize+19*22=638 (old) to baseSize+19*70=1550 (new)
+// Stacks themselves are arranged in a grid, spaced far enough apart that
+// one stack's fanned footprint (baseSize + (itemsPerStack-1)*offset) never
+// reaches its neighbour's. Scaled up along with the much bigger offsets
+// above, not left at their old values: at itemsPerStack=20, the footprint
+// went from baseSize+19*22=638 (old) to baseSize+19*70=1550 (new)
 // horizontally, and baseSize+19*18=562 to baseSize+19*58=1322 vertically —
 // the old 780/680 spacing would now collide stacks into each other.
 // 1700/1470 keeps roughly the same ~150px clearance margin the old values
 // had, confirmed by rendering the full stack grid and checking by eye for
-// any stack's own fanned footprint reaching its neighbour's (this is a
-// world-space canvas region, not a fixed viewport, so a bigger grid is
-// free to grow — the Board's own pan/zoom already handles arbitrary
-// region sizes elsewhere, e.g. phyllotaxisLayout's own spiral).
-export const DEFAULT_STACKS_PER_ROW = 3;
+// any stack's own fanned footprint reaching its neighbour's.
 export const DEFAULT_STACK_COL_SPACING = 1700;
 export const DEFAULT_STACK_ROW_SPACING = 1470;
+// Client-review round (docs/decisions.md): "why is the gallery and shop
+// overlapping" — the owner found the Collage and the Shop sitting in the
+// same frame on the real preview. "collage" and "shop-wall" are two
+// `Region`s on one shared world-space canvas (src/canvas/viewpoints.ts),
+// only 2400 world-units apart on the Y axis (centerY -1200 vs 1200).
+// Computed, not guessed: a single stack's own vertical reach at the new
+// 58px-per-card offset (baseSize + 19*58 ≈ 1322, same number the comment
+// above derives) already eats more than half of the room between the two
+// regions' own clear edges (~1750 units, after `DEFAULT_STACK_ORIGIN_INSET`
+// and `Collage.tsx`'s own `REGION_PADDING`) — so a *second* grid row
+// cannot be spaced far enough from the first to avoid colliding with the
+// Shop, no matter the row spacing: fitting two such rows needs roughly
+// 2*1322=2644 units, more than the entire 1750-unit gap has to give.
+// This was never reachable by the CI fixture (8 photos, one stack) or
+// this file's own D-87/D-88 sandbox checks, only by a real catalogue large
+// enough to need a second row (60+ photos at the old `stacksPerRow=3`).
+// Fixed at the owner's own choice (asked directly, three real options; a
+// second row at any spacing, or moving the Shop itself, were the other
+// two): stacks now only ever grow *sideways*, never wrapping into a new
+// row — `DEFAULT_STACKS_PER_ROW = Infinity` makes `stackIndex % Infinity`
+// and `Math.floor(stackIndex / Infinity)` resolve to `stackIndex` and `0`
+// respectively (ordinary floating-point semantics, not a special case in
+// this file's own math below), so every stack lands in row 0 forever,
+// regardless of catalogue size — the Collage's own Y-extent is now fixed
+// at row 0's own footprint permanently, however many stacks exist, and
+// growth only ever happens in X, an axis the Shop's own region doesn't
+// occupy. `DEFAULT_STACK_ROW_SPACING` stays defined and still works
+// exactly as before for a caller that passes its own finite
+// `stacksPerRow` (e.g. this file's own tests still exercise the grid
+// math directly) — only the *default* behaviour changed.
+export const DEFAULT_STACKS_PER_ROW = Infinity;
 // The real root cause of a CI-only obstruction failure (docs/decisions.md's
 // "seventh correction" — found after two earlier, wrong diagnoses chasing
 // a "camera race" that never existed): "collage" is deliberately NOT a

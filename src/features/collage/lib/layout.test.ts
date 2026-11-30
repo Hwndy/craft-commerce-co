@@ -153,6 +153,27 @@ describe("stripsLayout", () => {
       }
     }
   });
+
+  // docs/decisions.md: "why is the gallery and shop overlapping" — the
+  // Collage and the Shop are two Regions on one shared world-space canvas
+  // only 2400 units apart, and a grid row's own vertical reach at this
+  // file's own default offsets already eats more than half that gap (see
+  // DEFAULT_STACKS_PER_ROW's own comment for the arithmetic) — a second
+  // row can't be spaced far enough from the first to avoid colliding with
+  // the Shop, at any row spacing. Stacks grow sideways only now
+  // (DEFAULT_STACKS_PER_ROW = Infinity), so however large a real
+  // catalogue gets, every stack still lands in row 0 — this is the one
+  // invariant that actually guarantees the Collage never reaches the Shop
+  // again, regardless of photo count.
+  it("never starts a second grid row at the default options, however many stacks there are", () => {
+    const layouts = stripsLayout(photos(DEFAULT_ITEMS_PER_STACK * 10), { centerX: 0, centerY: 0 });
+    const singleStackMaxY = Math.max(...layouts.slice(0, DEFAULT_ITEMS_PER_STACK).map((l) => l.y + l.height));
+    const everyCardMaxY = Math.max(...layouts.map((l) => l.y + l.height));
+    // All 10 stacks' own cascades reach about the same maximum Y as just
+    // the first one does — none of them dropped to a new row's own,
+    // lower-on-screen origin.
+    expect(everyCardMaxY).toBeLessThan(singleStackMaxY * 1.5);
+  });
 });
 
 describe("layoutCollage", () => {
