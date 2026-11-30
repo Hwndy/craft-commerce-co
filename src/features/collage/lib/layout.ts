@@ -33,24 +33,97 @@ export const DEFAULT_SIZE_JITTER = 0.12;
 export const DEFAULT_ITEMS_PER_STACK = 20;
 export const DEFAULT_STACK_TILT_DEG = -6;
 export const DEFAULT_STACK_TILT_JITTER_DEG = 3;
-// Client feedback, 21 Nov 2026 (docs/decisions.md D-79): "there should be
-// more spacing on that diagonal arrangement" — re-checked directly against
-// the owner's own freeform reference image (the same "IDEA 1" sketch D-62
-// already cites), which this confirms also used before: deliberately less
-// than baseSize so consecutive cards still overlap into a fanned-deck
-// look (unlike DEFAULT_RADIUS_STEP above, tuned for the opposite), just
-// not as tightly as before.
-export const DEFAULT_STACK_OFFSET_X = 22;
-export const DEFAULT_STACK_OFFSET_Y = 18;
-// Stacks themselves are arranged in a simple grid, spaced far enough apart
-// that one stack's fanned footprint (baseSize + (itemsPerStack-1)*offset)
-// never reaches its neighbour's — widened along with the offsets above so
-// that margin doesn't shrink (at itemsPerStack=20: footprint goes from
-// baseSize+19*16=524 to baseSize+19*22=638, so the old 650 column spacing
-// would have left only 12px of clearance).
-export const DEFAULT_STACKS_PER_ROW = 3;
-export const DEFAULT_STACK_COL_SPACING = 780;
-export const DEFAULT_STACK_ROW_SPACING = 680;
+// Client feedback, 30 Nov 2026 (docs/decisions.md): re-sent the exact same
+// "IDEA 1" reference image again (D-62/D-79 already cite it) and said the
+// photos still block each other — "each photos not blocking the other
+// photo". D-79's own "more spacing" pass (16 → 22/18) turned out not to be
+// nearly enough: at baseSize=220, 22/18px is only a ~10% reveal per card,
+// nowhere near the reference's own clearly-legible ~30%+ per-card reveal.
+// Checked directly, not re-guessed a third time: rendered this exact
+// layout math (a small standalone HTML/JS mirror of this function, no
+// React/Supabase needed) at both the old and new values and compared the
+// screenshots side by side against the reference image before picking
+// these — not just raising the pixel count again on faith. 70/58 (≈32%
+// of baseSize, keeping the same X:Y aspect ratio as D-79's own 22:18) is
+// the first setting that actually read as "clearly stacked, not blocking"
+// against the reference. These stay the *desktop* defaults — see
+// DEFAULT_MOBILE_STACK_OFFSET_X/Y below for why a real CI run (not this
+// sandbox's own chromium-only checks) found 70/58 breaks on narrow
+// viewports.
+export const DEFAULT_STACK_OFFSET_X = 70;
+export const DEFAULT_STACK_OFFSET_Y = 58;
+// A later, direct fix (same 30 Nov 2026 client-review round): the 70/58
+// reveal above shipped and immediately failed real CI's e2e suite on
+// mobile-chrome/mobile-safari — this sandbox has no way to run against
+// the real seeded 8-photo fixture (needs a local Supabase stack), so this
+// specific failure mode was never caught before pushing. Root cause,
+// reproduced directly with a small Playwright harness mirroring
+// stripsLayout's own output and the real e2e test's own hit-testing
+// logic (e2e/photo-viewer.spec.ts's `clickAnUnobstructedPhoto`): a stack
+// paints each later card over the one before it, so with 8 photos in one
+// stack (< itemsPerStack, all land in stack 0) and an offset smaller than
+// half a card's width, *every* card's own centre point ends up covered by
+// the next one — the *only* card ever guaranteed clickable is the very
+// last one painted (nothing sits on top of it). At 70/58, that last
+// card's own centre lands ~690px from the stack's origin — comfortably
+// on-screen on a 1280px desktop viewport, but past the right edge of a
+// 390–412px-wide phone viewport entirely, so `elementFromPoint` returns
+// null for it and nothing else is reachable either. Swept the same real
+// harness across offset values on both the narrowest configured mobile
+// viewports (iPhone 13, 390×664; Pixel 7, 412×839) to find where it
+// breaks: anything above ~26/22 fails iPhone 13 specifically (the
+// narrowest of the two). 24/20 is the mobile-only value used below, one
+// notch below that measured ceiling for margin — a real device a few
+// pixels narrower than either configured project shouldn't flip this
+// back to broken. Not a guess at "what else might regress": this is the
+// *same* property (today's own synthetic photo count) the existing e2e
+// suite already checks, just verified locally first instead of finding
+// out from CI a second time.
+export const DEFAULT_MOBILE_STACK_OFFSET_X = 24;
+export const DEFAULT_MOBILE_STACK_OFFSET_Y = 20;
+// Stacks themselves are arranged in a grid, spaced far enough apart that
+// one stack's fanned footprint (baseSize + (itemsPerStack-1)*offset) never
+// reaches its neighbour's. Scaled up along with the much bigger offsets
+// above, not left at their old values: at itemsPerStack=20, the footprint
+// went from baseSize+19*22=638 (old) to baseSize+19*70=1550 (new)
+// horizontally, and baseSize+19*18=562 to baseSize+19*58=1322 vertically —
+// the old 780/680 spacing would now collide stacks into each other.
+// 1700/1470 keeps roughly the same ~150px clearance margin the old values
+// had, confirmed by rendering the full stack grid and checking by eye for
+// any stack's own fanned footprint reaching its neighbour's.
+export const DEFAULT_STACK_COL_SPACING = 1700;
+export const DEFAULT_STACK_ROW_SPACING = 1470;
+// Client-review round (docs/decisions.md): "why is the gallery and shop
+// overlapping" — the owner found the Collage and the Shop sitting in the
+// same frame on the real preview. "collage" and "shop-wall" are two
+// `Region`s on one shared world-space canvas (src/canvas/viewpoints.ts),
+// only 2400 world-units apart on the Y axis (centerY -1200 vs 1200).
+// Computed, not guessed: a single stack's own vertical reach at the new
+// 58px-per-card offset (baseSize + 19*58 ≈ 1322, same number the comment
+// above derives) already eats more than half of the room between the two
+// regions' own clear edges (~1750 units, after `DEFAULT_STACK_ORIGIN_INSET`
+// and `Collage.tsx`'s own `REGION_PADDING`) — so a *second* grid row
+// cannot be spaced far enough from the first to avoid colliding with the
+// Shop, no matter the row spacing: fitting two such rows needs roughly
+// 2*1322=2644 units, more than the entire 1750-unit gap has to give.
+// This was never reachable by the CI fixture (8 photos, one stack) or
+// this file's own D-87/D-88 sandbox checks, only by a real catalogue large
+// enough to need a second row (60+ photos at the old `stacksPerRow=3`).
+// Fixed at the owner's own choice (asked directly, three real options; a
+// second row at any spacing, or moving the Shop itself, were the other
+// two): stacks now only ever grow *sideways*, never wrapping into a new
+// row — `DEFAULT_STACKS_PER_ROW = Infinity` makes `stackIndex % Infinity`
+// and `Math.floor(stackIndex / Infinity)` resolve to `stackIndex` and `0`
+// respectively (ordinary floating-point semantics, not a special case in
+// this file's own math below), so every stack lands in row 0 forever,
+// regardless of catalogue size — the Collage's own Y-extent is now fixed
+// at row 0's own footprint permanently, however many stacks exist, and
+// growth only ever happens in X, an axis the Shop's own region doesn't
+// occupy. `DEFAULT_STACK_ROW_SPACING` stays defined and still works
+// exactly as before for a caller that passes its own finite
+// `stacksPerRow` (e.g. this file's own tests still exercise the grid
+// math directly) — only the *default* behaviour changed.
+export const DEFAULT_STACKS_PER_ROW = Infinity;
 // The real root cause of a CI-only obstruction failure (docs/decisions.md's
 // "seventh correction" — found after two earlier, wrong diagnoses chasing
 // a "camera race" that never existed): "collage" is deliberately NOT a

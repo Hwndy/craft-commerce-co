@@ -3,9 +3,15 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { NodeLayer } from "@/canvas/NodeLayer";
 import { Region } from "@/canvas/Region";
 import type { CanvasNode, Rect } from "@/canvas/types";
+import { useIsMobile } from "@/hooks/use-mobile";
 
 import { useCollageViewStore } from "./collageViewStore";
-import { collageBoundingBox, layoutCollage } from "./lib/layout";
+import {
+  collageBoundingBox,
+  DEFAULT_MOBILE_STACK_OFFSET_X,
+  DEFAULT_MOBILE_STACK_OFFSET_Y,
+  layoutCollage,
+} from "./lib/layout";
 import type { CollagePhoto } from "./lib/queries";
 import { useCollagePhotos } from "./lib/useCollagePhotos";
 import { PhotoThumbnail } from "./PhotoThumbnail";
@@ -55,6 +61,7 @@ function prefersReducedMotion(): boolean {
 export function Collage({ centerX, centerY, onOpenPhoto }: CollageProps) {
   const { data: photos } = useCollagePhotos();
   const activeShootId = useCollageViewStore((s) => s.activeShootId);
+  const isMobile = useIsMobile();
   const [risingId, setRisingId] = useState<string | null>(null);
   // Found in review (Greptile, PR #5): a second activation within
   // RISE_DURATION_MS (a double-click, or clicking a different photo before
@@ -100,12 +107,25 @@ export function Collage({ centerX, centerY, onOpenPhoto }: CollageProps) {
       return { nodes: [] as CollageNode[], rect: emptyRect };
     }
 
+    // Mobile gets its own, smaller stack offset (docs/decisions.md): the
+    // desktop defaults' own generous reveal pushes a stack's last (and
+    // only guaranteed-clickable — see lib/layout.ts's own comment on
+    // DEFAULT_MOBILE_STACK_OFFSET_X/Y) card off the edge of a real phone
+    // viewport, found only once the real e2e suite ran it against the
+    // seeded fixture.
     const layouts = layoutCollage(
       photos.map((photo) => ({
         id: photo.id,
         aspectRatio: photo.media.width && photo.media.height ? photo.media.width / photo.media.height : 1,
       })),
-      { centerX, centerY, mode: "strips" }
+      {
+        centerX,
+        centerY,
+        mode: "strips",
+        ...(isMobile
+          ? { stackOffsetX: DEFAULT_MOBILE_STACK_OFFSET_X, stackOffsetY: DEFAULT_MOBILE_STACK_OFFSET_Y }
+          : {}),
+      }
     );
     const layoutById = new Map(layouts.map((layout) => [layout.id, layout]));
 
@@ -137,7 +157,7 @@ export function Collage({ centerX, centerY, onOpenPhoto }: CollageProps) {
       height: bbox.height + REGION_PADDING * 2,
     };
     return { nodes, rect };
-  }, [photos, centerX, centerY, activeShootId]);
+  }, [photos, centerX, centerY, activeShootId, isMobile]);
 
   return (
     <Region id="collage" title="Collage" x={rect.x} y={rect.y} width={rect.width} height={rect.height}>

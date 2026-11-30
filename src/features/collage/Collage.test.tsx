@@ -53,10 +53,22 @@ describe("Collage", () => {
       isFlying: false,
     });
     useCollageViewStore.setState({ activeShootId: null });
+    // useIsMobile() (docs/decisions.md: mobile-only stack offset) now
+    // calls window.matchMedia on every render, not just the one existing
+    // test below that already exercised it for prefersReducedMotion() —
+    // jsdom has no real matchMedia, so every other test needs this
+    // stubbed too, same pattern as ShopRoomScene.test.tsx's own.
+    vi.stubGlobal("matchMedia", (query: string) => ({
+      matches: false,
+      media: query,
+      addEventListener: () => {},
+      removeEventListener: () => {},
+    }));
   });
 
   afterEach(() => {
     useCollageViewStore.setState({ activeShootId: null });
+    vi.unstubAllGlobals();
   });
 
   it("renders one focusable, labelled node per published photo once the query resolves", async () => {
@@ -179,9 +191,14 @@ describe("Collage", () => {
   });
 
   it("skips the rise delay and opens immediately when reduced motion is preferred", async () => {
+    // addEventListener/removeEventListener no-ops too, not just `matches`
+    // — useIsMobile()'s own effect calls matchMedia on this same render
+    // and needs them, same reasoning as the beforeEach stub above.
     const matchMediaSpy = vi.spyOn(window, "matchMedia").mockReturnValue({
       matches: true,
-    } as MediaQueryList);
+      addEventListener: () => {},
+      removeEventListener: () => {},
+    } as unknown as MediaQueryList);
     const onOpenPhoto = vi.fn();
     renderCollage(onOpenPhoto);
     const node = await screen.findByRole("button", { name: "The first cast, 2026-03-14" });
