@@ -29,11 +29,14 @@ export interface WallProductCardProps {
  * asked for that look back on the Shop's own wall, rather than as a
  * separate page — belts moved off the wall entirely under D-78 ("no belts
  * on the wall, only writing"), so this revives a wall-mounted item, in
- * the new style, using the same `shop-wall`/`shop-cream`/`shop-gold`
- * tokens PriceTagLabel's own dormant `layout="wall"` chip already used —
- * a cream card with a gold-ringed image, not a solid-pink block, so a
- * product photo still reads clearly against the room's own pink paint
- * rather than blending into it.
+ * the new style, using the same `shop-wall`/`shop-cream` tokens
+ * PriceTagLabel's own dormant `layout="wall"` chip already used —
+ * a cream card, not a solid-pink block, so a product photo still reads
+ * clearly against the room's own pink paint rather than blending into it.
+ * The border is white, not `shop-gold` (client feedback, docs/
+ * decisions.md): a gold ring read as a distinctive, unwanted accent
+ * colour against the pink wall; white is neutral against both the card
+ * and the paint around it.
  */
 export function WallProductCard({
   name,
@@ -51,7 +54,7 @@ export function WallProductCard({
       onClick={onClick}
       style={style}
       className={cn(
-        "absolute flex flex-col overflow-hidden rounded-xl border-2 border-shop-gold bg-shop-cream text-left shadow-lg",
+        "absolute flex flex-col overflow-hidden rounded-xl border-2 border-white bg-shop-cream text-left shadow-lg",
         onClick && "cursor-pointer transition-transform hover:-translate-y-1",
         className
       )}

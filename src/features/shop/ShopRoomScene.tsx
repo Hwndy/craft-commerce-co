@@ -17,22 +17,39 @@ const WIDTH = 980;
 // confirmed the wall-card look (first added alongside the floor) and
 // asked to go further — move every product onto the wall and leave the
 // floor empty, reversing D-78 a second time rather than running both
-// surfaces at once. Capacity is one row each on the back wall and the
-// right wall — measured directly (e2e/shop-geometry.spec.ts) rather than
-// assumed, including on this project's own mobile viewport (the room's
-// own extra scale(0.55) transform there, ShopRoomScene's anchorTransform,
-// changes the perspective math enough that desktop-clean spacing isn't
-// automatically mobile-clean too). A second row on the right wall was
-// tried first and measured clean on desktop chromium, but overlapped on
-// mobile-chrome — one row each, kept simple, passes on both.
+// surfaces at once.
+//
+// Third update (docs/decisions.md): the client flagged two more things
+// on this same concept — the back wall's single row sat visibly lower
+// on screen than the right wall's, and the right wall (then capped at
+// one row of 3) should hold 6 in two rows like the back wall's own
+// density. Both measured directly (e2e/shop-geometry.spec.ts) rather
+// than assumed:
+//  - BACK_WALL_Y was tuned down from 220 to 110 so the back wall's own
+//    card nearest the corner (index 3) lands at very nearly the same
+//    on-screen top edge as the right wall's own card nearest the corner
+//    (index 0) — the seam where a viewer's eye actually tracks "is this
+//    level", not a flat match across the whole row (the two walls are
+//    different planes under one `perspective` scene, so matching every
+//    card everywhere isn't possible — each row still drifts down, away
+//    from the corner, on both walls, which reads as the same consistent
+//    perspective rather than a mismatch).
+//  - A second right-wall row was tried once before (an earlier round)
+//    and measured clean on desktop chromium but overlapping on
+//    mobile-chrome — this round re-measured with a wider row gap
+//    (RIGHT_WALL_Y's second value) until both desktop chromium and
+//    mobile-chrome cleared it; the project's own extra scale(0.55)
+//    transform on mobile (ShopRoomScene's anchorTransform) changes the
+//    perspective math enough that a gap clean on desktop isn't
+//    automatically clean on mobile too.
 const WALL_CARD_W = 170;
 const WALL_CARD_H = 200;
 const BACK_WALL_CAPACITY = 4;
-const BACK_WALL_Y = 220;
+const BACK_WALL_Y = 110;
 const BACK_WALL_X = [40, 270, 500, 730];
-const RIGHT_WALL_CAPACITY = 3;
+const RIGHT_WALL_CAPACITY = 6;
 const RIGHT_WALL_X = [20, 280, 540];
-const RIGHT_WALL_Y = [120];
+const RIGHT_WALL_Y = [120, 450];
 
 // A *page* size now, not a hard cap (docs/decisions.md D-82's own
 // reasoning, carried over from the floor grid to the wall): ShopRegion.tsx
