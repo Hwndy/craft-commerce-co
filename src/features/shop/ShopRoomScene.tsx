@@ -151,7 +151,25 @@ export function ShopRoomScene({ nodes, onOpenProduct, page, totalPages, onPrevPa
         className="absolute h-0 w-0"
         style={{
           left: "calc(50% + 230px)",
-          top: 120,
+          // Client-review concept, third update (docs/decisions.md): 120 →
+          // 50. The real `<CanvasChrome>` top/bottom bars (position: fixed
+          // overlays, p-2.5/h-6 ≈ 44px and p-4/h-10 ≈ 72px — not rendered
+          // by src/pages/E2EShopRoom.tsx's own test fixture, which is why
+          // this went unmeasured until the client found it live) sit on
+          // top of this whole scene, not accounted for by the camera's own
+          // raw viewport math. At `top: 120`, the right wall's second row
+          // sat fully inside the raw camera viewport but partly *under*
+          // the bottom bar on common desktop window heights (measured:
+          // ~680px bottom edge on a 720px-tall window, against a ~648px
+          // real clear boundary) — invisible/unreachable despite passing
+          // the geometry tests, which only ever checked the raw viewport.
+          // Shifting the whole anchor up by 70px moves every card (not
+          // just the second row) up by the same amount, preserving every
+          // card's position *relative to every other card* (so the
+          // overlap tuning above is untouched) while giving the lowest
+          // card real clearance under the bottom bar, confirmed directly
+          // (e2e/shop-geometry.spec.ts's own chrome-safe frame check).
+          top: 50,
           transformStyle: "preserve-3d",
           transform: anchorTransform,
         }}

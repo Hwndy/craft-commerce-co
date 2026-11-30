@@ -103,11 +103,51 @@ function pageIndicator(page: Page): Locator {
 // clipped box (assertWithinScene above) doesn't guarantee a product also
 // lands inside the *camera's own framed window*, a strictly smaller area —
 // src/pages/E2EShopRoom.tsx now reproduces that exact camera transform.
-// Checked directly: both of CI's real seeded products (synthetic total=2
-// here, matching that fixture's actual count) land inside the frame on
-// every configured project, ruling this out as that failure's cause — kept
-// as a real, permanent regression guard either way.
-async function assertWithinRealCameraFrame(page: Page) {
+//
+// Client-review concept, third update (docs/decisions.md): that still
+// wasn't the real visible area, vertically. src/canvas/CanvasChrome.tsx
+// renders real, `position: fixed` top/bottom bars *over* this whole scene
+// in production (the guided-mode breadcrumb bar and the Prev/region-tabs/
+// Next bar) — E2EShopRoom.tsx's own test fixture never mounts CanvasChrome
+// at all, so nothing here ever checked for it, and the right wall's second
+// row sat fully inside the raw viewport but partly hidden under the real
+// bottom bar on common desktop window heights (found from the client's own
+// screenshot: a card "hiding underneath" with no scrolling available to
+// reach it, confirmed by measuring the real bar in isolation — see below).
+// CHROME_TOP_H/CHROME_BOTTOM_H are measured from that component's own
+// Tailwind classes, not guessed:
+//  - top bar: `p-2.5` (10px) around a `h-6` (24px) icon → 10+24+10 = 44.
+//  - bottom bar: `p-4` (16px) around a default-size (`h-10` = 40px)
+//    Button → 16+40+16 = 72.
+// Both bars are fixed-size CSS, not inside ShopRoomScene's own mobile
+// `scale(0.55)` branch, so the same two pixel values apply on every
+// device — only the viewport height they're subtracted from changes.
+//
+// Vertical only, deliberately: checking this same frame's *width* here
+// too (not just height) surfaced a second, separate, pre-existing bug
+// while writing this — the right wall's own cards (RIGHT_WALL_X, unchanged
+// by this round) run past the right edge of a real phone-width viewport
+// (measured: as much as ~370px past a 412px-wide Pixel 7 frame), because
+// the room's camera is a fixed `zoom: 1` (viewpoints.ts) with no
+// auto-fit — a real bug, reported to the owner separately (docs/
+// decisions.md), but a materially bigger, structural fix than this
+// round's own ask (the client's report was about vertical visibility, not
+// horizontal), so not addressed in this change. Scoping this guard to
+// vertical-only keeps it a real, permanent check for what this round
+// actually fixed without masking that separate issue by quietly deciding
+// its own tolerance here.
+const CHROME_TOP_H = 44;
+const CHROME_BOTTOM_H = 72;
+
+function assertClearsChromeBars(label: string, box: Rect, viewportHeight: number) {
+  const within = box.y >= CHROME_TOP_H && box.y + box.height <= viewportHeight - CHROME_BOTTOM_H;
+  expect(
+    within,
+    `expected "${label}" to clear the real CanvasChrome top/bottom bars, not just the raw viewport height (box=${JSON.stringify(box)}, viewportHeight=${viewportHeight}, safe band=[${CHROME_TOP_H}, ${viewportHeight - CHROME_BOTTOM_H}])`
+  ).toBe(true);
+}
+
+async function assertAllClearChromeBars(page: Page) {
   const viewportSize = page.viewportSize();
   if (!viewportSize) throw new Error("page has no viewport size");
 
@@ -115,7 +155,33 @@ async function assertWithinRealCameraFrame(page: Page) {
   const count = await belts.count();
   for (let i = 0; i < count; i += 1) {
     const el = belts.nth(i);
-    const label = await el.textContent();
+    const label = (await el.textContent()) ?? `item-${i}`;
+    const box = await el.boundingBox();
+    if (!box) throw new Error(`${label} has no bounding box`);
+    assertClearsChromeBars(label, box, viewportSize.height);
+  }
+}
+
+// Kept as its own, click-backed check (only for the real catalogue's small
+// product count — clicking every card on a full 10-product page isn't
+// worth the extra runtime): a real click, not just a bounding-box check,
+// is a stronger signal than geometry alone that a real visitor could reach
+// a product from this exact viewpoint — Playwright's own actionability
+// wait (visible, stable, receives pointer events, genuinely in view)
+// catches things geometry can miss. This one still checks the full raw
+// viewport (width included) exactly as before this round — today's real
+// seeded catalogue (2 products) only ever fills the back wall, which the
+// horizontal bug above doesn't reach, so this keeps its original, wider
+// guarantee rather than narrowing to match the new helper above.
+async function assertWithinRealCameraFrameAndClickable(page: Page) {
+  const viewportSize = page.viewportSize();
+  if (!viewportSize) throw new Error("page has no viewport size");
+
+  const belts = page.getByRole("button", { name: /^Synthetic Belt No\./ });
+  const count = await belts.count();
+  for (let i = 0; i < count; i += 1) {
+    const el = belts.nth(i);
+    const label = (await el.textContent()) ?? `item-${i}`;
     const box = await el.boundingBox();
     if (!box) throw new Error(`${label} has no bounding box`);
     const within =
@@ -124,10 +190,6 @@ async function assertWithinRealCameraFrame(page: Page) {
       within,
       `expected "${label}" to stay inside the real guided-path camera frame (box=${JSON.stringify(box)}, viewport=${JSON.stringify(viewportSize)})`
     ).toBe(true);
-    // A real click, not just a bounding-box check — Playwright's own
-    // actionability wait (visible, stable, receives pointer events,
-    // genuinely in view) is a stronger signal than geometry alone that
-    // a real visitor could reach this product from this exact viewpoint.
     // Found in review (this PR's own CI run): webkit/mobile-safari's first
     // paint of this nested 3D `perspective` scene can take a little longer
     // to settle than chromium's, so a short 3000ms click timeout flaked
@@ -145,7 +207,7 @@ test.describe("Shop room geometry (docs/decisions.md D-82)", () => {
   }) => {
     await page.goto("/e2e/shop-room?total=2");
     await expect(page.getByRole("button", { name: /^Synthetic Belt No\./ })).toHaveCount(2);
-    await assertWithinRealCameraFrame(page);
+    await assertWithinRealCameraFrameAndClickable(page);
   });
 
   test("a full page (PRODUCTS_PER_PAGE products, across both walls) renders with zero overlap and no pagination controls", async ({
@@ -158,6 +220,7 @@ test.describe("Shop room geometry (docs/decisions.md D-82)", () => {
     const rects = await wallRects(page);
     assertNoOverlap(rects);
     await assertWithinScene(page, rects);
+    await assertAllClearChromeBars(page);
     await expect(pageIndicator(page)).not.toBeVisible();
   });
 
@@ -171,6 +234,7 @@ test.describe("Shop room geometry (docs/decisions.md D-82)", () => {
     let rects = await wallRects(page);
     assertNoOverlap(rects);
     await assertWithinScene(page, rects);
+    await assertAllClearChromeBars(page);
 
     await page.getByRole("button", { name: "Next products" }).click();
     await expect(pageIndicator(page)).toHaveText("Page 2 of 2");
@@ -180,6 +244,7 @@ test.describe("Shop room geometry (docs/decisions.md D-82)", () => {
     rects = await wallRects(page);
     assertNoOverlap(rects);
     await assertWithinScene(page, rects);
+    await assertAllClearChromeBars(page);
     await expect(page.getByRole("button", { name: "Next products" })).toBeDisabled();
 
     await page.getByRole("button", { name: "Previous products" }).click();
@@ -217,6 +282,7 @@ test.describe("Shop room geometry (docs/decisions.md D-82)", () => {
       const rects = await wallRects(page);
       assertNoOverlap(rects);
       await assertWithinScene(page, rects);
+      await assertAllClearChromeBars(page);
       if (expectedPage < 3) {
         await page.getByRole("button", { name: "Next products" }).click();
       }
