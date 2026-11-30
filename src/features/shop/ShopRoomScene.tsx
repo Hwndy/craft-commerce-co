@@ -49,7 +49,26 @@ const BACK_WALL_Y = 110;
 const BACK_WALL_X = [40, 270, 500, 730];
 const RIGHT_WALL_CAPACITY = 6;
 const RIGHT_WALL_X = [20, 280, 540];
-const RIGHT_WALL_Y = [120, 450];
+// Fourth update (docs/decisions.md): [120, 450] → [40, 370]. The real
+// `<CanvasChrome>` top/bottom bars (position: fixed overlays — ~44px top,
+// ~72px bottom, measured from that component's own classes) sit over this
+// whole scene in production, not accounted for by the camera's raw
+// viewport math; e2e/shop-geometry.spec.ts's own test fixture never
+// rendered them, so the second row sat inside the raw viewport but partly
+// *under* the real bottom bar on common desktop window heights (the
+// client's own report: a card "hiding underneath" with no way to scroll
+// to it). Fixed by raising the right wall specifically, not the whole
+// room: an earlier attempt shifted the shared anchor (below) instead,
+// which also moved the back wall — fine on this sandbox's own Chromium,
+// but it ate into the back wall's own top-bar clearance just enough to
+// fail for real on `mobile-safari` (actual WebKit, only ever caught in
+// CI — no WebKit binary exists in this sandbox at all), on a card this
+// change had no reason to touch in the first place. Moving only
+// `RIGHT_WALL_Y` leaves the back wall at the exact position D-89 already
+// shipped (real CI already passed every project at that position before
+// this bug existed), and still clears the bottom bar with margin to
+// spare on both `chromium` and `mobile-chrome`.
+const RIGHT_WALL_Y = [40, 370];
 
 // A *page* size now, not a hard cap (docs/decisions.md D-82's own
 // reasoning, carried over from the floor grid to the wall): ShopRegion.tsx
@@ -151,25 +170,7 @@ export function ShopRoomScene({ nodes, onOpenProduct, page, totalPages, onPrevPa
         className="absolute h-0 w-0"
         style={{
           left: "calc(50% + 230px)",
-          // Client-review concept, third update (docs/decisions.md): 120 →
-          // 50. The real `<CanvasChrome>` top/bottom bars (position: fixed
-          // overlays, p-2.5/h-6 ≈ 44px and p-4/h-10 ≈ 72px — not rendered
-          // by src/pages/E2EShopRoom.tsx's own test fixture, which is why
-          // this went unmeasured until the client found it live) sit on
-          // top of this whole scene, not accounted for by the camera's own
-          // raw viewport math. At `top: 120`, the right wall's second row
-          // sat fully inside the raw camera viewport but partly *under*
-          // the bottom bar on common desktop window heights (measured:
-          // ~680px bottom edge on a 720px-tall window, against a ~648px
-          // real clear boundary) — invisible/unreachable despite passing
-          // the geometry tests, which only ever checked the raw viewport.
-          // Shifting the whole anchor up by 70px moves every card (not
-          // just the second row) up by the same amount, preserving every
-          // card's position *relative to every other card* (so the
-          // overlap tuning above is untouched) while giving the lowest
-          // card real clearance under the bottom bar, confirmed directly
-          // (e2e/shop-geometry.spec.ts's own chrome-safe frame check).
-          top: 50,
+          top: 120,
           transformStyle: "preserve-3d",
           transform: anchorTransform,
         }}
