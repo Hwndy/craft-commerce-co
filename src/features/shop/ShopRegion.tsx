@@ -43,15 +43,17 @@ function byDisplayOrder(a: ProductNode, b: ProductNode): number {
  * Client feedback, 18 Nov 2026 (docs/decisions.md D-78): "no belts on the
  * wall... merge wall+floor into one shop space." The two admin-side
  * product queries below (by `canvas_nodes.region`) stay exactly as they
- * were — that's still how an admin categorises a product — only the
- * *room's own rendering* now pools both into one combined, ordered list,
- * paginated rather than hard-capped (docs/decisions.md D-82: the room now
- * scales to however many products are published, instead of silently
- * routing everything past a fixed count to an external page). D-82 also
- * linked each zone's "view all" to its own uncapped `/list/shop-wall`/
- * `/list/shop-floor` page; removed per D-84, the owner's own direct
- * instruction — that list page is not where a visitor from this room
- * should land.
+ * were — that's still how an admin categorises a product.
+ *
+ * **Client-review concept, update (docs/decisions.md):** the client liked
+ * ConceptProductPanel.tsx's card look and asked for it back on the wall,
+ * specifically — floor stays exactly as D-78/D-82 already left it
+ * (unchanged pagination over `floorNodes` alone now, not the two zones
+ * pooled together), while `wallNodes` goes to `ShopRoomScene` separately,
+ * unpaginated, for its own new wall-card rendering. D-82's own "paginate
+ * the real catalogue instead of hard-capping it" reasoning still applies
+ * to the floor; the wall doesn't paginate yet in this concept pass (see
+ * ShopRoomScene.tsx's own BACK_WALL_CAPACITY/RIGHT_WALL_CAPACITY comment).
  */
 export function ShopRegion({ title, centerX, centerY, onOpenProduct }: ShopRegionProps) {
   const { data: wallNodes, isLoading: isWallLoading } = useProductNodes("shop-wall");
@@ -60,17 +62,18 @@ export function ShopRegion({ title, centerX, centerY, onOpenProduct }: ShopRegio
 
   // Same reasoning as the old capacity split (found in review, CodeRabbit,
   // PR #30): the two queries settle independently, so computing the
-  // combined, paginated list before both have resolved could render a
-  // page that's about to change under a visitor's hands the instant the
-  // slower query catches up. Nothing renders until both are settled —
-  // the same "nothing published here yet" state this room already shows
-  // before any data arrives.
+  // paginated list before both have resolved could render a page that's
+  // about to change under a visitor's hands the instant the slower query
+  // catches up. Nothing renders until both are settled — the same
+  // "nothing published here yet" state this room already shows before
+  // any data arrives.
   const bothSettled = !isWallLoading && !isFloorLoading;
-  const allNodes = bothSettled ? [...(wallNodes ?? []), ...(floorNodes ?? [])].sort(byDisplayOrder) : [];
+  const sortedFloorNodes = bothSettled ? [...(floorNodes ?? [])].sort(byDisplayOrder) : [];
+  const sortedWallNodes = bothSettled ? [...(wallNodes ?? [])].sort(byDisplayOrder) : [];
 
-  const totalPages = Math.max(1, Math.ceil(allNodes.length / PRODUCTS_PER_PAGE));
+  const totalPages = Math.max(1, Math.ceil(sortedFloorNodes.length / PRODUCTS_PER_PAGE));
   const currentPage = Math.min(page, totalPages - 1);
-  const shownNodes = allNodes.slice(currentPage * PRODUCTS_PER_PAGE, (currentPage + 1) * PRODUCTS_PER_PAGE);
+  const shownFloorNodes = sortedFloorNodes.slice(currentPage * PRODUCTS_PER_PAGE, (currentPage + 1) * PRODUCTS_PER_PAGE);
 
   return (
     <Region
@@ -82,7 +85,8 @@ export function ShopRegion({ title, centerX, centerY, onOpenProduct }: ShopRegio
       height={SCENE_HEIGHT}
     >
       <ShopRoomScene
-        nodes={shownNodes}
+        floorNodes={shownFloorNodes}
+        wallNodes={sortedWallNodes}
         onOpenProduct={onOpenProduct}
         page={currentPage}
         totalPages={totalPages}

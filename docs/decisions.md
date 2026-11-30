@@ -868,6 +868,19 @@ Deferred, not fixed — needs an owner decision (AGENTS.md rule 10), not a guess
 
 Consequences: `npm run typecheck`/`lint`/`test` (590/590)/`build` all pass. `supabase/tests/0011_admin_photo_write_rpcs.test.sql` (pgTAP, now `plan(14)`) re-verified independently in this sandbox against a freshly rebuilt local Postgres+pgtap database with all 11 migrations applied in order — all 14 assertions pass, and migration `0010`'s own 24-assertion test file re-verified alongside it with no regression.
 
+### D-87: Client-review concept — wall-mounted product cards, in the real Shop room (2026-11-30)
+Context: two earlier rounds on the client's interactive-globe reference (D-85/D-86-adjacent spikes, never merged): a drag-to-scrub prototype on the product overlay's own turntable video (rejected — the plain loop is enough), then a standalone `/concept/products` page pair using the new card look (liked). The client's actual ask once they saw that card: don't keep it as a separate page — put that card style back on the Shop's own **wall**, matching the wall's pink, and leave the floor exactly as it already is.
+
+D-78 (18 Nov 2026) had moved every product onto the floor and left both walls as plain signage — "no belts on the wall, only writing." This round reverses that for wall-zone products specifically, while leaving D-78/D-82's floor behaviour (the 4-column grid, its own pagination) completely untouched.
+
+Decision:
+- New `WallProductCard.tsx` — a cream card (`bg-shop-cream`, `border-shop-gold`) holding a poster image, name, price and the same status-pill colours `PriceTagLabel`'s own dormant `layout="wall"` chip already used. Cream-on-pink, not a solid pink card, so a product photo still reads against the room's own wall paint rather than disappearing into it — flagged plainly here in case "matches the pink" was meant more literally than that.
+- `ShopRoomScene.tsx`: renamed its `nodes` prop to `floorNodes` (unchanged behaviour) and added `wallNodes` (defaults to none). Wall cards render on both the back wall (one row, clear of the title card: `BACK_WALL_CAPACITY = 4`) and the right wall (two rows: `RIGHT_WALL_CAPACITY = 8`) — a first-pass layout, not yet measured against real rendered geometry the way the floor grid's own pitch was (`e2e/shop-geometry.spec.ts`, D-71/D-82). Worth a real geometry pass once this direction is confirmed, same as the floor already got.
+- `ShopRegion.tsx`: no longer pools `wallNodes`/`floorNodes` into one combined, paginated list. `floorNodes` keeps D-82's own pagination, scoped to the floor alone now rather than the two zones mixed together. `wallNodes` goes to the scene sorted but unpaginated — the two admin-side queries (`useProductNodes("shop-wall"/"shop-floor")`) were already separate and already fetched; this just stops merging their results before render.
+- `E2EShopRoom.tsx`: updated for the renamed prop only; its synthetic data is all `zone: "floor"`, so `e2e/shop-geometry.spec.ts`'s own floor-only assertions are unaffected (confirmed by reading the generator, not re-run in this sandbox — no new wall-geometry e2e coverage yet, matching "first-pass, not measured" above).
+
+Consequences: `npm run typecheck`/`lint`/`test` (593/593)/`build` all pass. New unit tests cover `ShopRoomScene`'s wall-card rendering (name/price/status, `onOpenProduct` wiring, the 12-card cap) and `ShopRegion`'s split pagination (floor paginates alone; wall is sorted but whole every time; nothing renders until both queries settle). Pushed to `spike/wall-product-cards` and opened as a draft PR purely for a Vercel preview link, same pattern as the earlier rounds' PRs (both closed once their job was done). Nothing here is a decided feature — remove `WallProductCard.tsx` and revert the `ShopRoomScene.tsx`/`ShopRegion.tsx` split if the client doesn't want it this way either.
+
 ## Owner questions that block work
 
 List here with a date when asked and the answer when received.

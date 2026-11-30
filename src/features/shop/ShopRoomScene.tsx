@@ -2,6 +2,7 @@ import { useIsMobile } from "@/hooks/use-mobile";
 import { siteMediaUrl } from "@/lib/storage";
 
 import { PriceTagLabel } from "./PriceTagLabel";
+import { WallProductCard, wallPosterUrl } from "./WallProductCard";
 import type { ProductNode } from "./lib/queries";
 
 const POSTER_RENDITION = "640";
@@ -105,8 +106,13 @@ function FloorBelt({ node, onOpen, left, top }: FloorBeltProps) {
 }
 
 export interface ShopRoomSceneProps {
-  /** This page's products — all on the floor now (D-78). */
-  nodes: ProductNode[];
+  /** This page's floor products (D-78: everything defaulted here). */
+  floorNodes: ProductNode[];
+  /** Concept revival of wall-mounted products (docs/decisions.md) —
+   * unpaginated; only the first BACK_WALL_CAPACITY + RIGHT_WALL_CAPACITY
+   * render (see the comment above those constants). Defaults to none, so
+   * existing callers that only know about the floor keep working as-is. */
+  wallNodes?: ProductNode[];
   onOpenProduct?: (slug: string) => void;
   /** 0-indexed current page and the total page count, for the Prev/Next
    * controls (docs/decisions.md D-82) — hidden entirely when there's only
@@ -124,6 +130,54 @@ const FLOOR_CELL_HEIGHT = 380;
 const FLOOR_ORIGIN_X = 10;
 const FLOOR_ORIGIN_Y = 200;
 
+// Client-review concept (docs/decisions.md): a first-pass layout, not yet
+// tuned against real measured geometry the way the floor grid's own
+// pitch was (e2e/shop-geometry.spec.ts) — this caps at however many
+// cards fit one row on the back wall (clear of the title card) plus two
+// rows on the right wall, and simply doesn't render the rest yet. Worth
+// a real geometry pass, same as the floor got, once this direction is
+// actually approved rather than still a "does this look right" check.
+const WALL_CARD_W = 170;
+const WALL_CARD_H = 200;
+const BACK_WALL_CAPACITY = 4;
+const BACK_WALL_Y = 220;
+const BACK_WALL_X = [40, 270, 500, 730];
+const RIGHT_WALL_CAPACITY = 8;
+const RIGHT_WALL_X = [20, 205, 390, 575];
+const RIGHT_WALL_Y = [30, 250];
+
+interface WallCardsProps {
+  nodes: ProductNode[];
+  xs: number[];
+  ys: number[];
+  onOpenProduct?: (slug: string) => void;
+}
+
+function WallCards({ nodes, xs, ys, onOpenProduct }: WallCardsProps) {
+  const perRow = xs.length;
+  return (
+    <>
+      {nodes.map((node, index) => (
+        <WallProductCard
+          key={node.nodeId}
+          name={node.product.name}
+          price={node.product.priceAmount}
+          currency={node.product.priceCurrency}
+          status={node.product.status}
+          posterUrl={wallPosterUrl(node.product)}
+          onClick={onOpenProduct ? () => onOpenProduct(node.product.slug) : undefined}
+          style={{
+            left: xs[index % perRow],
+            top: ys[Math.floor(index / perRow)],
+            width: WALL_CARD_W,
+            height: WALL_CARD_H,
+          }}
+        />
+      ))}
+    </>
+  );
+}
+
 /**
  * The Product Display's own 3D room corner (docs/decisions.md D-71,
  * client feedback Step 7, third correction) — built to the owner's own
@@ -139,7 +193,8 @@ const FLOOR_ORIGIN_Y = 200;
  * trapezoid, which is the one thing corrected twice already.
  */
 export function ShopRoomScene({
-  nodes,
+  floorNodes,
+  wallNodes = [],
   onOpenProduct,
   page,
   totalPages,
@@ -148,6 +203,8 @@ export function ShopRoomScene({
 }: ShopRoomSceneProps) {
   const isMobile = useIsMobile();
   const anchorTransform = `translateZ(-760px) rotateX(-16deg) rotateY(38deg)${isMobile ? " scale(0.55)" : ""}`;
+  const backWallNodes = wallNodes.slice(0, BACK_WALL_CAPACITY);
+  const rightWallNodes = wallNodes.slice(BACK_WALL_CAPACITY, BACK_WALL_CAPACITY + RIGHT_WALL_CAPACITY);
 
   return (
     // White, not bg-shop-cream (docs/decisions.md): this fallback is only a
@@ -185,13 +242,11 @@ export function ShopRoomScene({
               belts from repurposed bike tyre · sand-cast aluminium buckles
             </span>
           </div>
+          <WallCards nodes={backWallNodes} xs={BACK_WALL_X} ys={[BACK_WALL_Y]} onOpenProduct={onOpenProduct} />
           <div aria-hidden="true" className="absolute inset-x-0 bottom-0 h-3.5 bg-[#C98F9C]" />
         </div>
 
-        {/* Right wall — swings out from the corner toward the viewer. Now a
-            plain, undecorated surface (D-78): no belts, no "The wall"
-            label, no sample-sale tag — the room reads as one space rather
-            than two zones meeting at a seam. */}
+        {/* Right wall — swings out from the corner toward the viewer. */}
         <div
           className="absolute bg-shop-wall shadow-[inset_-40px_0_60px_-10px_rgba(120,40,60,0.12)]"
           style={{
@@ -203,14 +258,16 @@ export function ShopRoomScene({
             transform: "rotateY(-90deg)",
           }}
         >
+          <WallCards nodes={rightWallNodes} xs={RIGHT_WALL_X} ys={RIGHT_WALL_Y} onOpenProduct={onOpenProduct} />
           <div aria-hidden="true" className="absolute inset-x-0 bottom-0 h-3.5 bg-[#C98F9C]" />
         </div>
 
-        {/* Floor — hinged flat off the back wall's own bottom edge. Every
-            product in the room rests here now (D-78: "true 3D depth with
-            belts resting on the floor"), in one 4-column grid rather than
-            split between a wall grid and a separate floor row. No "The
-            floor" label either — there's only one space left to name. */}
+        {/* Floor — hinged flat off the back wall's own bottom edge. D-78
+            moved every product here ("true 3D depth with belts resting on
+            the floor"); the client-review concept above puts `wallNodes`
+            back on the two walls, in the new card style, while floor
+            products keep this exact unchanged 4-column grid (docs/
+            decisions.md) — nothing below this comment changed. */}
         <div
           className="absolute bg-shop-floor shadow-[inset_0_40px_60px_-10px_rgba(120,40,60,0.12)]"
           style={{
@@ -223,7 +280,7 @@ export function ShopRoomScene({
             transformStyle: "preserve-3d",
           }}
         >
-          {nodes.map((node, index) => (
+          {floorNodes.map((node, index) => (
             <FloorBelt
               key={node.nodeId}
               node={node}
