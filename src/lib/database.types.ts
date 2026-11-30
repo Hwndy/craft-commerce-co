@@ -226,6 +226,41 @@ export type Database = {
         };
         Relationships: [];
       };
+      // Hand-written, not generated: migration 0005_pages_audit_admin
+      // added this table in Phase 4 T1, but this file was never
+      // regenerated since (no local Supabase/Docker in this sandbox to
+      // run `supabase gen types` against) — docs/decisions.md D-95.
+      // Columns match that migration exactly; replace this block with a
+      // real `npx supabase gen types typescript --local` run once that's
+      // possible again.
+      pages: {
+        Row: {
+          body_markdown: string;
+          key: string;
+          seo_description: string | null;
+          seo_title: string | null;
+          title: string;
+          updated_at: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          body_markdown?: string;
+          key: string;
+          seo_description?: string | null;
+          seo_title?: string | null;
+          title: string;
+          updated_at?: string;
+        };
+        Update: {
+          body_markdown?: string;
+          key?: string;
+          seo_description?: string | null;
+          seo_title?: string | null;
+          title?: string;
+          updated_at?: string;
+        };
+        Relationships: [];
+      };
       photo_sets: {
         Row: {
           id: string;
