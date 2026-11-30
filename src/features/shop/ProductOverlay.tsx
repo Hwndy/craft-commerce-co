@@ -170,8 +170,14 @@ export function ProductOverlay({ slug, product, onClose }: ProductOverlayProps) 
         <DialogPrimitive.Overlay className="fixed inset-0 z-[70] bg-black/80" />
         <DialogPrimitive.Content
           className={cn(
-            "fixed inset-x-0 bottom-0 z-[71] flex max-h-[90dvh] flex-col overflow-hidden rounded-t-2xl bg-surface-light text-surface-light-foreground outline-none",
-            "sm:inset-auto sm:left-1/2 sm:top-1/2 sm:bottom-auto sm:w-[640px] sm:max-h-[85dvh] sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-2xl"
+            "fixed inset-x-0 bottom-0 z-[71] flex max-h-[92dvh] flex-col overflow-hidden rounded-t-2xl bg-surface-light text-surface-light-foreground outline-none",
+            // Wider, and the media area below is now a capped-height banner
+            // rather than a full-width square (client feedback: "you don't
+            // need a scroll for a product listing") — at 640px wide, a
+            // literal 1:1 square image was ~640px tall on its own, leaving
+            // too little of even a tall dialog for the name/price/bullets/
+            // buttons below it to fit without scrolling.
+            "sm:inset-auto sm:left-1/2 sm:top-1/2 sm:bottom-auto sm:w-[720px] sm:max-h-[90dvh] sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-2xl"
           )}
         >
           {/* Drag-handle affordance — decorative only (nothing here is
@@ -235,7 +241,7 @@ export function ProductOverlay({ slug, product, onClose }: ProductOverlayProps) 
 
             {product && (
               <>
-                <div className="relative aspect-square w-full bg-black/10">
+                <div className="relative h-[260px] w-full bg-black/10 sm:h-[320px]">
                   {view === "video" && hasVideo ? (
                     <video
                       ref={videoRef}
@@ -357,14 +363,14 @@ export function ProductOverlay({ slug, product, onClose }: ProductOverlayProps) 
                   </div>
 
                   {product.bullets.length > 0 && (
-                    <ul className="mt-4 list-disc space-y-1 pl-5 text-sm">
+                    <ul className="mt-3 list-disc space-y-1 pl-5 text-sm">
                       {product.bullets.map((bullet, index) => (
                         <li key={index}>{bullet}</li>
                       ))}
                     </ul>
                   )}
 
-                  <DialogPrimitive.Description className="mt-4 text-sm text-surface-light-foreground/70">
+                  <DialogPrimitive.Description className="mt-3 text-sm text-surface-light-foreground/70">
                     {product.description ?? product.name}
                   </DialogPrimitive.Description>
 
@@ -414,6 +420,15 @@ export function ProductOverlay({ slug, product, onClose }: ProductOverlayProps) 
                       <Button
                         type="button"
                         variant="pill-outline"
+                        // pill-outline's own border-white/40 text-foreground
+                        // assumes the site's dark theme — invisible on this
+                        // section's cream bg-surface-light (found by the
+                        // client: "why are text too white when the
+                        // background is white also"). Overridden, not a new
+                        // variant: every other pill-outline use in this file
+                        // sits on the dark image area above, where the
+                        // default is correct.
+                        className="border-surface-light-foreground/30 text-surface-light-foreground hover:bg-surface-light-foreground/10"
                         onClick={() => {
                           navigator.clipboard
                             .writeText(env.VITE_OWNER_EMAIL)

@@ -40,18 +40,17 @@ function byDisplayOrder(a: ProductNode, b: ProductNode): number {
  * physical region now, rather than mounting a duplicate for the second
  * one to fly to.
  *
- * Client feedback, 18 Nov 2026 (docs/decisions.md D-78): "no belts on the
- * wall... merge wall+floor into one shop space." The two admin-side
- * product queries below (by `canvas_nodes.region`) stay exactly as they
- * were — that's still how an admin categorises a product — only the
- * *room's own rendering* now pools both into one combined, ordered list,
- * paginated rather than hard-capped (docs/decisions.md D-82: the room now
- * scales to however many products are published, instead of silently
- * routing everything past a fixed count to an external page). D-82 also
- * linked each zone's "view all" to its own uncapped `/list/shop-wall`/
- * `/list/shop-floor` page; removed per D-84, the owner's own direct
- * instruction — that list page is not where a visitor from this room
- * should land.
+ * **Client-review concept, second update (docs/decisions.md):** D-78
+ * pooled both admin zones into one combined, paginated list rendered on
+ * the floor; a first concept update split that back into separate
+ * `wallNodes`/`floorNodes`, paginating the floor alone while the wall
+ * stayed unpaginated; this update pools the two zones back into one list
+ * again, same as D-78 did — the difference is only where `ShopRoomScene`
+ * renders that pooled list now (the two walls, not the floor). The two
+ * admin-side queries below (by `canvas_nodes.region`) are unaffected
+ * either way — that's still how an admin categorises a product, and
+ * which physical surface the room draws it on has never depended on
+ * that category once D-78 first pooled the two.
  */
 export function ShopRegion({ title, centerX, centerY, onOpenProduct }: ShopRegionProps) {
   const { data: wallNodes, isLoading: isWallLoading } = useProductNodes("shop-wall");
