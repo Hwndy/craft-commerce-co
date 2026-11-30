@@ -40,6 +40,13 @@ vi.mock("@/features/list/lib/queries", () => ({
   REGION_NODES_QUERY_KEY: (region: string) => ["list", "region-nodes", region],
   fetchRegionNodes: vi.fn().mockResolvedValue(nodes),
 }));
+// Phase 4 T7 (docs/decisions.md D-95): the Contact intro is a real
+// `pages` row now, not the static src/content/contact.ts import this
+// test used to rely on directly.
+vi.mock("@/features/contact/lib/queries", () => ({
+  CONTACT_PAGE_QUERY_KEY: ["pages", "contact"],
+  fetchContactPage: vi.fn().mockResolvedValue("Commissions, collaborations, press or a question about a belt."),
+}));
 
 function renderRegion(region: string) {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });

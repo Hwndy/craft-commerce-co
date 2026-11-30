@@ -1,14 +1,16 @@
+import { useQuery } from "@tanstack/react-query";
 import { Link, useParams } from "react-router-dom";
 
 import { useViewpointsQuery } from "@/canvas/lib/useViewpoints";
 import { listViewpoints } from "@/canvas/viewpoints";
 import { formatGbp, STATUS_COPY } from "@/components/brand/ProductLabel";
-import { contactIntro } from "@/content/contact";
 import { useCollagePhotos } from "@/features/collage/lib/useCollagePhotos";
+import { CONTACT_PAGE_QUERY_KEY, fetchContactPage } from "@/features/contact/lib/queries";
 import { useFilm } from "@/features/film/lib/useFilm";
 import { useRegionNodes } from "@/features/list/lib/useRegionNodes";
 import { useProductNodes } from "@/features/shop/lib/useProducts";
 import { env } from "@/lib/env";
+import { renderMarkdownLite } from "@/lib/markdownLite";
 
 /**
  * /list/:region — plain semantic HTML for one region's content
@@ -20,8 +22,9 @@ import { env } from "@/lib/env";
  * are real content today, so both get their own section, each using the
  * same data hook the spatial view itself renders from (useFilm(),
  * useCollagePhotos()) rather than duplicating a second query. `contact`
- * (T6) gets its own section too, reading the same static content module
- * (`src/content/contact.ts`) the spatial Contact component renders from
+ * (T6, now a real `pages` row as of Phase 4 T7 — docs/decisions.md D-95)
+ * gets its own section too, reading the exact same query the spatial
+ * Contact component renders from (`src/features/contact/lib/queries.ts`)
  * — plain text/links here, not the interactive enquiry form (this page
  * is deliberately dependency-free: no Turnstile, no JS-only widgets),
  * same "read-only summary" precedent the Shop section below already
@@ -41,6 +44,7 @@ export default function ListRegion() {
   const { data: nodes } = useRegionNodes(region ?? "");
   const { data: film } = useFilm();
   const { data: photos } = useCollagePhotos();
+  const { data: contactBody } = useQuery({ queryKey: CONTACT_PAGE_QUERY_KEY, queryFn: fetchContactPage });
   const isShopRegion = !!region && SHOP_REGION_KEYS.has(region);
   const { data: productNodes } = useProductNodes(isShopRegion ? region : "");
   // 'region-label' is always internal; 'product' gets its own section below
@@ -89,7 +93,7 @@ export default function ListRegion() {
 
       {region === "contact" && (
         <section aria-label="Contact">
-          <p>{contactIntro}</p>
+          <div dangerouslySetInnerHTML={{ __html: renderMarkdownLite(contactBody ?? "") }} />
           <p>
             {/* Matches the real Contact region's own visible link text
              * (docs/decisions.md D-71, Step 8) — the address itself, not

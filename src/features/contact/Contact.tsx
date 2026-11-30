@@ -1,10 +1,14 @@
+import { useQuery } from "@tanstack/react-query";
 import { Instagram, Link2, Youtube } from "lucide-react";
 
 import { Region } from "@/canvas/Region";
 import { useFittedPanelSize } from "@/canvas/useFittedPanelSize";
 import { IconButton } from "@/components/brand/IconButton";
-import { contactIntro, socialLinks, type SocialLink } from "@/content/contact";
+import { socialLinks, type SocialLink } from "@/content/contact";
 import { env } from "@/lib/env";
+import { renderMarkdownLite } from "@/lib/markdownLite";
+
+import { CONTACT_PAGE_QUERY_KEY, fetchContactPage } from "./lib/queries";
 
 export interface ContactProps {
   centerX: number;
@@ -21,9 +25,13 @@ const SOCIAL_ICONS: Record<SocialLink["icon"], typeof Instagram> = {
 };
 
 /**
- * The Contact region (T6, FR-6.2) — a cream panel directly on the board,
- * same "real content at its own world position, no modal" reasoning as
- * About.tsx.
+ * The Contact region (T6, FR-6.2) — a cream panel directly on the board.
+ *
+ * The intro line is a real `pages` row now (Phase 4 T7, FR-7.4), not
+ * src/content/contact.ts's own static `contactIntro` — docs/decisions.md
+ * D-95. `socialLinks` stays in that static file: it isn't part of the
+ * `pages` schema, and the owner's real URLs are still an open content
+ * input either way.
  *
  * No EnquiryForm here any more (docs/decisions.md D-71, client feedback:
  * "remove the form" — UI only, the `submit-enquiry` Edge Function, the
@@ -39,6 +47,13 @@ const SOCIAL_ICONS: Record<SocialLink["icon"], typeof Instagram> = {
  */
 export function Contact({ centerX, centerY }: ContactProps) {
   const { width, height } = useFittedPanelSize(MAX_WIDTH, MAX_HEIGHT);
+  // No loading/error UI of its own: `pages` has no "unpublished" state
+  // (every row is always-on content, migration 0005's own RLS comment),
+  // so the only real failure modes are "not fetched yet" and "the
+  // network request itself failed" — both read fine as a blank line
+  // for a split second, same as this panel showed nothing extra while
+  // the old static import was still the source.
+  const { data: bodyMarkdown } = useQuery({ queryKey: CONTACT_PAGE_QUERY_KEY, queryFn: fetchContactPage });
 
   return (
     <Region id="contact" title="Contact" x={centerX - width / 2} y={centerY - height / 2} width={width} height={height}>
@@ -48,7 +63,10 @@ export function Contact({ centerX, centerY }: ContactProps) {
       >
         <div>
           <h2 className="font-heading text-3xl font-bold uppercase tracking-wide">Contact</h2>
-          <p className="mt-2 text-sm text-surface-light-foreground/70">{contactIntro}</p>
+          <div
+            className="mt-2 text-sm text-surface-light-foreground/70 [&_a]:underline"
+            dangerouslySetInnerHTML={{ __html: renderMarkdownLite(bodyMarkdown ?? "") }}
+          />
         </div>
 
         <div className="mt-auto flex items-center justify-between gap-3 border-t border-surface-light-foreground/10 pt-4">

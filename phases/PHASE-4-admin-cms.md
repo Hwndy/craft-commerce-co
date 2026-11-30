@@ -39,7 +39,7 @@
 - [x] Create photo sets, upload multiple photos, edit titles and dates, reorder, publish and unpublish. Show the current film (read-only) with its version and a note that replacing the film is developer-assisted (D-09).
 
 ### T7. Pages and SEO (FR-7.4)
-- [ ] Edit About, Contact and home meta (markdown body, SEO title, SEO description) with a live preview. Replace the static About content from Phase 3 with `pages`.
+- [x] Edit Contact and home meta (markdown body, SEO title, SEO description) with a live preview. **Not About** — migration 0007_delete_about_region (docs/decisions.md D-71) removed that region outright before this task started; there is no About content left anywhere in the app for a `pages` row to back (D-95).
 
 ### T8. Layout (FR-8.11)
 - [ ] Layout screen listing nodes per region with numeric overrides for x, y, width, height, rotation and layer, plus an "Auto layout" button that regenerates rings and spirals. A small read-only preview of the board. No drag-and-drop editor (out of scope, D-13).
