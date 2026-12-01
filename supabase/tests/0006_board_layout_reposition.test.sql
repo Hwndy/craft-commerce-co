@@ -35,10 +35,19 @@ select results_eq(
   'gallery: moved to the new top-left position'
 );
 
+-- Superseded by migration 0014_collage_zoomed_in (docs/decisions.md D-98/
+-- D-99) — collage's own x/y is no longer this migration's raw top-left
+-- corner; it became a camera *centre* (CENTERED_REGION_KEYS,
+-- src/canvas/viewpoints.ts) at a new value entirely, solved against the
+-- seeded photo fixture's real mobile clickability margin. This
+-- migration's own job (the top-right translation) was correct at the
+-- time; 0014's own test file covers the current, real value instead.
+-- The photo layout's own origin this translation actually moved —
+-- COLLAGE_CONTENT_ORIGIN, same file — is still exactly (2000, -1200).
 select results_eq(
-  $$ select x, y from public.viewpoints where key = 'collage' $$,
-  $$ values (2000::double precision, -1200::double precision) $$,
-  'collage: moved to the new top-right position, same row as gallery'
+  $$ select x, y, zoom from public.viewpoints where key = 'collage' $$,
+  $$ values (2362::double precision, -736::double precision, 1.5::double precision) $$,
+  'collage: superseded by migration 0014 — now a camera centre, not this migration''s own top-right translation'
 );
 
 select results_eq(
