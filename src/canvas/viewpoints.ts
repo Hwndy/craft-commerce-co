@@ -61,7 +61,11 @@ const fallbackViewpoints: Record<string, Viewpoint> = {
     label: "Collage",
     x: 2000,
     y: -1200,
-    zoom: 1,
+    // Client feedback (docs/decisions.md D-98): landing on the collage at
+    // zoom 1 (the same default every other viewpoint uses) read as too
+    // zoomed out — raised to 2 so Continue/guided-mode arrival shows the
+    // central photos at twice their own designed size instead.
+    zoom: 2,
     sortOrder: 2,
     inGuidedPath: true,
   },

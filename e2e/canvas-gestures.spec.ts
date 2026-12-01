@@ -217,9 +217,9 @@ test.describe("canvas gestures", () => {
     // to the nearest path viewpoint to wherever the camera actually is
     // (useGuidedModeStore.ts), which is collage here.
     await modeButton.click(); // Guided -> Explore: keeps the camera at collage.
-    await expect.poll(() => getCamera(page)).toEqual({ x: 2000, y: -1200, zoom: 1 });
+    await expect.poll(() => getCamera(page)).toEqual({ x: 2000, y: -1200, zoom: 2 });
     await modeButton.click(); // Explore -> Guided: resyncs currentIndex to collage.
-    await expect.poll(() => getCamera(page)).toEqual({ x: 2000, y: -1200, zoom: 1 });
+    await expect.poll(() => getCamera(page)).toEqual({ x: 2000, y: -1200, zoom: 2 });
 
     await page.getByRole("button", { name: "Previous" }).click();
     await expect.poll(() => getCamera(page)).toEqual({ x: -2000, y: -1200, zoom: 1 });
@@ -227,7 +227,7 @@ test.describe("canvas gestures", () => {
 
     // "Next: Collage" — names the real target (docs/decisions.md D-45), not a bare "Next".
     await page.getByRole("button", { name: "Next: Collage" }).click();
-    await expect.poll(() => getCamera(page)).toEqual({ x: 2000, y: -1200, zoom: 1 });
+    await expect.poll(() => getCamera(page)).toEqual({ x: 2000, y: -1200, zoom: 2 });
     await expect(page.locator("[data-photo-id]").first()).toBeVisible();
 
     // T2 (found by the owner, docs/decisions.md D-60): Shop's two regions

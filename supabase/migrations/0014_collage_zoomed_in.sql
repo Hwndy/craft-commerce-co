@@ -1,0 +1,11 @@
+-- Migration 0014_collage_zoomed_in (docs/decisions.md D-98, client
+-- feedback: Continue/guided-mode arrival at the collage read as too
+-- zoomed out — the same zoom:1 default every other viewpoint uses).
+-- Raises the collage viewpoint's own zoom to 2, so the camera shows the
+-- central photos at twice their own designed size on arrival.
+--
+-- Data-only: the viewpoints table, columns and RLS policies from
+-- migration 0002 are unchanged. Still a migration, not a hand-edit,
+-- because it changes a real row already live in production (CLAUDE.md:
+-- "when you create or change a database object, write a migration...").
+update public.viewpoints set zoom = 2 where key = 'collage';
