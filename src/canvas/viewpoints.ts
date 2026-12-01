@@ -63,9 +63,11 @@ const fallbackViewpoints: Record<string, Viewpoint> = {
     y: -1200,
     // Client feedback (docs/decisions.md D-98): landing on the collage at
     // zoom 1 (the same default every other viewpoint uses) read as too
-    // zoomed out — raised to 2 so Continue/guided-mode arrival shows the
-    // central photos at twice their own designed size instead.
-    zoom: 2,
+    // zoomed out. A straight zoom bump was tried and reverted — real CI
+    // caught it breaking mobile photo clickability (D-98's own update
+    // explains why) — left at 1 until the collage's own mobile strips
+    // layout (src/features/collage/lib/layout.ts) is revisited too.
+    zoom: 1,
     sortOrder: 2,
     inGuidedPath: true,
   },

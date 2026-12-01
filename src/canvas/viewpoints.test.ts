@@ -23,7 +23,7 @@ describe("viewpoints", () => {
       label: "Collage",
       x: 2000,
       y: -1200,
-      zoom: 2,
+      zoom: 1,
       sortOrder: 2,
       inGuidedPath: true,
     });

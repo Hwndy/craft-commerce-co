@@ -41,7 +41,7 @@ insert into public.viewpoints (key, label, x, y, zoom, sort_order, in_guided_pat
 values
   ('landing', 'Landing', 0, 0, 1, 0, true),
   ('gallery', 'Gallery', -2000, -1200, 1, 1, true),
-  ('collage', 'Collage', 2000, -1200, 2, 2, true),
+  ('collage', 'Collage', 2000, -1200, 1, 2, true),
   ('shop', 'Shop', 2000, 1800, 1, 3, false),
   ('shop-wall', 'The Shop', 2000, 1200, 1, 4, true),
   ('shop-floor', 'Shop (floor)', 2000, 1200, 1, 5, false),
