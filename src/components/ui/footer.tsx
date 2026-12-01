@@ -15,9 +15,9 @@ export const Footer = () => {
               </div>
               <span className="text-lg sm:text-xl font-bold text-foreground">ALL LIFE</span>
             </div>
-            <p className="text-muted-foreground text-sm sm:text-base mb-4 sm:mb-6">
+            {/* <p className="text-muted-foreground text-sm sm:text-base mb-4 sm:mb-6">
               Transforming forgotten rubber into durable, stylish, and eco-friendly fashion accessories.
-            </p>
+            </p> */}
             <div className="flex space-x-3 sm:space-x-4">
               <Button size="icon" variant="ghost" className="text-muted-foreground hover:text-brand h-9 w-9">
                 <Facebook className="h-4 w-4 sm:h-5 sm:w-5" />
