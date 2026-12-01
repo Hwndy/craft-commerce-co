@@ -186,17 +186,21 @@ export function useAutoLayoutRegion() {
       if (error) throw error;
     },
     onSuccess: (_data, { region }) => {
-      queryClient.invalidateQueries({ queryKey: ADMIN_LAYOUT_NODES_QUERY_KEY(region) });
+      // Returning this (not just calling it) matters: TanStack Query
+      // keeps `isPending` true until whatever onSuccess/onError returns
+      // settles — found in review (CodeRabbit, PR #45) for the onError
+      // case below, and the same gap applies here, letting "Auto layout"
+      // go clickable again before the refetch it just kicked off lands.
+      return queryClient.invalidateQueries({ queryKey: ADMIN_LAYOUT_NODES_QUERY_KEY(region) });
     },
     onError: (_error, { region }) => {
       toast("Couldn't lay out this region — please try again.");
-      // Found in review (CodeRabbit, PR #45): a stale id is the one
-      // failure a retry can't fix on its own — the node list still
-      // holds the id that no longer matched, so trying again sends the
-      // exact same batch and fails the exact same way. Refetching here
-      // means the next attempt starts from a current list regardless of
-      // why this one failed.
-      queryClient.invalidateQueries({ queryKey: ADMIN_LAYOUT_NODES_QUERY_KEY(region) });
+      // A stale id is the one failure a retry can't fix on its own —
+      // the node list still holds the id that no longer matched, so
+      // trying again sends the exact same batch and fails the exact
+      // same way. Refetching here means the next attempt starts from a
+      // current list regardless of why this one failed.
+      return queryClient.invalidateQueries({ queryKey: ADMIN_LAYOUT_NODES_QUERY_KEY(region) });
     },
   });
 }
