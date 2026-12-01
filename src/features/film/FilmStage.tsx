@@ -197,10 +197,11 @@ export function FilmStage() {
     }
   }, [isRevealed, masterUrl, start]);
 
-  // Fullscreen API on desktop/Android; naturally a no-op on iPhone, where
-  // document.fullscreenEnabled is false — the fixed/100dvh layer already
-  // looks full-screen there without handing control to iOS's native video
-  // player chrome (T11).
+  // Fullscreen API on desktop/Android; on iPhone, where
+  // document.fullscreenEnabled is false, requestFullscreen() (fullscreen.ts)
+  // falls back to webkitEnterFullscreen() on videoRef.current instead — a
+  // real iPhone check showed the fixed/100dvh layer alone doesn't actually
+  // read as full screen there (T11's original "layer only" call, revised).
   //
   // Only requested when the film actually needs watching (isLocked at the
   // moment isRevealed turns true) — an already-unlocked visitor (a direct
@@ -240,11 +241,16 @@ export function FilmStage() {
       // only path that requests it for reveal() calls LandingVideo.tsx
       // doesn't drive (e.g. Gallery's own "watch" card, Replay), which fire
       // from their own fresh click and don't have this problem.
-      if (isLockedRef.current && stageRef.current && !isFullscreenActive()) {
-        void requestFullscreen(stageRef.current);
+      if (isLockedRef.current && stageRef.current && !isFullscreenActive(videoRef.current)) {
+        // videoRef.current, not just stageRef.current: on iOS, where the
+        // generic Fullscreen API this call already tries is unsupported,
+        // requestFullscreen() falls back to the film's own
+        // webkitEnterFullscreen() instead — see fullscreen.ts's own
+        // header comment for the trade-off (owner's explicit choice).
+        void requestFullscreen(stageRef.current, videoRef.current);
       }
     } else {
-      void exitFullscreenIfActive();
+      void exitFullscreenIfActive(videoRef.current);
     }
   }, [isRevealed]);
 

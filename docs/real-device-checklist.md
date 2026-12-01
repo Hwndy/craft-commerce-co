@@ -34,7 +34,11 @@ newer running Safari, and a 2021-class mid-range Android phone running Chrome.
       and the "Watch to continue" hint disappears.
 - [ ] Try to cheat: seek/scrub straight to the end. Confirm it does **not**
       unlock (no Replay/Continue, no `alllife:film:*` key in localStorage).
-- [ ] Reload the page after a genuine unlock — confirm you're not re-locked.
+- [ ] Reload `/gallery` after a genuine unlock — confirm you're not re-locked.
+- [ ] After a genuine unlock, load `/` fresh (not `/gallery` — the actual
+      landing URL) in a new tab: confirm it goes straight to the gallery
+      board, not the seal/entry sequence/film again (docs/decisions.md
+      D-97). Do this on both iPhone and Android.
 
 ## Controls
 - [ ] Play/pause, mute, and the volume slider all respond to touch.
@@ -51,9 +55,15 @@ newer running Safari, and a 2021-class mid-range Android phone running Chrome.
       zero, no visible remount/flash.
 - [ ] Android: does the film actually go full-screen (Fullscreen API)? Confirm
       exiting fullscreen (back gesture/button) doesn't break playback.
-- [ ] iPhone: confirm the full-viewport layer looks right even with the
-      Dynamic Island / home indicator safe areas — nothing obscured, no
-      dead-zone at the very bottom/top.
+- [ ] iPhone (docs/decisions.md D-97): does the film actually go full-screen
+      and rotate to landscape (Safari's own native video player, not the
+      app's custom controls)? Confirm exiting (the native "Done" button)
+      doesn't break playback, and that it still works when the entry
+      sequence's "Click to enter" happened a few seconds earlier rather
+      than right before the film starts — this relies on `prime()`'s
+      earlier `play()` carrying iOS's own gesture credit forward, which is
+      the one part of this fix that couldn't be confirmed without a real
+      device.
 
 ## Performance (record actual numbers, not just pass/fail)
 - [ ] Time from tapping "Enter" to the film visibly playing on `/gallery`
