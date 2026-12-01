@@ -6,6 +6,7 @@ import { FloodOverlay } from "@/features/entry/FloodOverlay";
 import { preloadFilmAssets } from "@/features/entry/preload";
 import { useEntryOrchestrator } from "@/features/entry/useEntryOrchestrator";
 import { useFilmControllerStore } from "@/features/film/filmControllerStore";
+import { useGateStore } from "@/features/film/gateStore";
 import { requestFullscreen } from "@/features/film/lib/fullscreen";
 
 // Comfortably longer than the transition clip's own ~7.77s runtime, in case
@@ -28,6 +29,29 @@ const LandingVideo = () => {
   }, [navigate]);
 
   const entry = useEntryOrchestrator(handleDone);
+
+  // A device that has already watched the film through once skips the
+  // whole entry sequence (seal, spin-up transition, film) and goes
+  // straight to the gallery board on the very next load — same persisted
+  // "unlocked" flag (gateStore.ts, D-07) a direct /gallery deep link
+  // already skips the film for, just now also consulted from `/` itself,
+  // which previously never checked it at all (owner-reported: "it should
+  // just take them directly to gallery... now it still takes me to the
+  // film"). FilmStage is mounted unconditionally at the app root
+  // (App.tsx), so its own gateInitFor(film.version) effect runs
+  // regardless of which route is active — this just reads that same
+  // store once it resolves, rather than re-fetching anything itself.
+  // Guarded on hasStartedRef so a click that's already in flight when the
+  // gate resolves runs to completion uninterrupted, exactly as D-64's own
+  // click-through behaviour already guarantees, instead of yanking the
+  // visitor away from an entry sequence they just started.
+  const gateVersion = useGateStore((s) => s.version);
+  const isGateUnlocked = useGateStore((s) => s.isUnlocked);
+  useEffect(() => {
+    if (!hasStartedRef.current && gateVersion !== null && isGateUnlocked) {
+      navigate("/gallery", { replace: true });
+    }
+  }, [gateVersion, isGateUnlocked, navigate]);
 
   // Maximum autoplay reliability (iOS, Android, desktop) for the idle loop.
   useEffect(() => {

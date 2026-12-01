@@ -1,6 +1,19 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { exitFullscreenIfActive, isFullscreenSupported, requestFullscreen } from "./fullscreen";
+import {
+  exitFullscreenIfActive,
+  isFullscreenActive,
+  isFullscreenSupported,
+  requestFullscreen,
+  supportsNativeVideoFullscreen,
+} from "./fullscreen";
+
+/** A bare HTMLVideoElement plus whichever of iOS Safari's own
+ * non-standard webkit* members a test needs — these aren't in the DOM
+ * lib types, so tests assign them directly rather than fighting TS. */
+function video(): HTMLVideoElement {
+  return document.createElement("video");
+}
 
 afterEach(() => {
   vi.restoreAllMocks();
@@ -19,8 +32,41 @@ describe("isFullscreenSupported", () => {
   });
 });
 
+describe("supportsNativeVideoFullscreen", () => {
+  it("is true only when the video exposes webkitEnterFullscreen", () => {
+    const v = video();
+    expect(supportsNativeVideoFullscreen(v)).toBe(false);
+
+    (v as unknown as { webkitEnterFullscreen: () => void }).webkitEnterFullscreen = vi.fn();
+    expect(supportsNativeVideoFullscreen(v)).toBe(true);
+  });
+
+  it("is false for null/undefined", () => {
+    expect(supportsNativeVideoFullscreen(null)).toBe(false);
+    expect(supportsNativeVideoFullscreen(undefined)).toBe(false);
+  });
+});
+
+describe("isFullscreenActive", () => {
+  it("is true when document.fullscreenElement is set", () => {
+    Object.defineProperty(document, "fullscreenElement", { value: document.createElement("div"), configurable: true });
+    expect(isFullscreenActive()).toBe(true);
+  });
+
+  it("is true when the given video is iOS's own native fullscreen element", () => {
+    const v = video();
+    (v as unknown as { webkitDisplayingFullscreen: boolean }).webkitDisplayingFullscreen = true;
+    expect(isFullscreenActive(v)).toBe(true);
+  });
+
+  it("is false when neither document fullscreen nor the video's native fullscreen is active", () => {
+    expect(isFullscreenActive(video())).toBe(false);
+    expect(isFullscreenActive(null)).toBe(false);
+  });
+});
+
 describe("requestFullscreen", () => {
-  it("does nothing when the browser doesn't support it (e.g. iPhone Safari)", async () => {
+  it("does nothing when the Fullscreen API is unsupported and no video is given", async () => {
     Object.defineProperty(document, "fullscreenEnabled", { value: false, configurable: true });
     const el = document.createElement("div");
     const requestFn = vi.fn();
@@ -29,6 +75,54 @@ describe("requestFullscreen", () => {
     await requestFullscreen(el);
 
     expect(requestFn).not.toHaveBeenCalled();
+  });
+
+  it("does nothing when the Fullscreen API is unsupported and the given video has no native fullscreen either", async () => {
+    Object.defineProperty(document, "fullscreenEnabled", { value: false, configurable: true });
+    await expect(requestFullscreen(document.createElement("div"), video())).resolves.toBeUndefined();
+  });
+
+  // The iOS fallback this task adds: real iPhone testing showed the
+  // fixed/100dvh CSS layer alone doesn't read as full screen there, so
+  // requestFullscreen() now falls back to the film's own
+  // webkitEnterFullscreen() once the generic API is confirmed unsupported
+  // (owner's explicit choice, trading away the custom FilmControls
+  // overlay on iOS for a real full-screen, auto-rotating player there).
+  it("falls back to the video's own webkitEnterFullscreen() when the Fullscreen API is unsupported (iOS Safari)", async () => {
+    Object.defineProperty(document, "fullscreenEnabled", { value: false, configurable: true });
+    const el = document.createElement("div");
+    const genericRequest = vi.fn();
+    el.requestFullscreen = genericRequest;
+    const v = video();
+    const enterFullscreen = vi.fn();
+    (v as unknown as { webkitEnterFullscreen: () => void }).webkitEnterFullscreen = enterFullscreen;
+
+    await requestFullscreen(el, v);
+
+    expect(enterFullscreen).toHaveBeenCalledTimes(1);
+    expect(genericRequest).not.toHaveBeenCalled();
+  });
+
+  it("swallows a webkitEnterFullscreen() exception the same way as a generic rejection", async () => {
+    Object.defineProperty(document, "fullscreenEnabled", { value: false, configurable: true });
+    const v = video();
+    (v as unknown as { webkitEnterFullscreen: () => void }).webkitEnterFullscreen = vi.fn(() => {
+      throw new DOMException("not allowed");
+    });
+
+    await expect(requestFullscreen(document.createElement("div"), v)).resolves.toBeUndefined();
+  });
+
+  it("never attempts orientation lock on the native-video fallback (iOS has no such API)", async () => {
+    Object.defineProperty(document, "fullscreenEnabled", { value: false, configurable: true });
+    const v = video();
+    (v as unknown as { webkitEnterFullscreen: () => void }).webkitEnterFullscreen = vi.fn();
+    const lock = vi.fn();
+    Object.defineProperty(screen, "orientation", { value: { lock }, configurable: true });
+
+    await requestFullscreen(document.createElement("div"), v);
+
+    expect(lock).not.toHaveBeenCalled();
   });
 
   it("calls element.requestFullscreen() when supported", async () => {
@@ -40,6 +134,21 @@ describe("requestFullscreen", () => {
     await requestFullscreen(el);
 
     expect(requestFn).toHaveBeenCalledTimes(1);
+  });
+
+  it("prefers the generic Fullscreen API over the native-video fallback when both are available", async () => {
+    Object.defineProperty(document, "fullscreenEnabled", { value: true, configurable: true });
+    const el = document.createElement("div");
+    const genericRequest = vi.fn().mockResolvedValue(undefined);
+    el.requestFullscreen = genericRequest;
+    const v = video();
+    const enterFullscreen = vi.fn();
+    (v as unknown as { webkitEnterFullscreen: () => void }).webkitEnterFullscreen = enterFullscreen;
+
+    await requestFullscreen(el, v);
+
+    expect(genericRequest).toHaveBeenCalledTimes(1);
+    expect(enterFullscreen).not.toHaveBeenCalled();
   });
 
   it("swallows a rejection (e.g. gesture too stale, user declined)", async () => {
@@ -141,5 +250,38 @@ describe("exitFullscreenIfActive", () => {
     await exitFullscreenIfActive();
 
     expect(unlock).not.toHaveBeenCalled();
+  });
+
+  // The iOS fallback this task adds, mirroring requestFullscreen()'s own.
+  it("calls the video's own webkitExitFullscreen() when it's the one in native fullscreen (iOS Safari)", async () => {
+    Object.defineProperty(document, "fullscreenElement", { value: null, configurable: true });
+    const v = video();
+    (v as unknown as { webkitDisplayingFullscreen: boolean }).webkitDisplayingFullscreen = true;
+    const exitVideoFullscreen = vi.fn();
+    (v as unknown as { webkitExitFullscreen: () => void }).webkitExitFullscreen = exitVideoFullscreen;
+
+    await exitFullscreenIfActive(v);
+
+    expect(exitVideoFullscreen).toHaveBeenCalledTimes(1);
+  });
+
+  it("doesn't call the video's webkitExitFullscreen() when it isn't displaying native fullscreen", async () => {
+    const v = video();
+    const exitVideoFullscreen = vi.fn();
+    (v as unknown as { webkitExitFullscreen: () => void }).webkitExitFullscreen = exitVideoFullscreen;
+
+    await exitFullscreenIfActive(v);
+
+    expect(exitVideoFullscreen).not.toHaveBeenCalled();
+  });
+
+  it("swallows a webkitExitFullscreen() exception", async () => {
+    const v = video();
+    (v as unknown as { webkitDisplayingFullscreen: boolean }).webkitDisplayingFullscreen = true;
+    (v as unknown as { webkitExitFullscreen: () => void }).webkitExitFullscreen = vi.fn(() => {
+      throw new DOMException("refused");
+    });
+
+    await expect(exitFullscreenIfActive(v)).resolves.toBeUndefined();
   });
 });

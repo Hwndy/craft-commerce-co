@@ -23,16 +23,28 @@ test.describe("entry sequence", () => {
       .toBe(false);
   });
 
-  // Found as a real, reproduced bug (not a review finding): on a device
-  // that had already watched the film through once before (isUnlocked
-  // persisted in localStorage from an earlier visit), Gallery.tsx's own
-  // mount-time revealAutomatically() call overwrote the explicit reveal()
-  // LandingVideo's handleDone had just made moments earlier — which made
-  // FilmStage's own already-unlocked-automatic-reveal effect hide() the
-  // film straight back again, dropping the visitor onto the board instead
-  // of the film they'd just explicitly clicked through the whole entry
-  // sequence to watch.
-  test("clicking through still plays the film on a device that has already unlocked it before", async ({
+  // History of this exact scenario (a device that has already watched the
+  // film through once before, isUnlocked persisted in localStorage):
+  // (1) Found as a real, reproduced bug: Gallery.tsx's own mount-time
+  // revealAutomatically() call used to overwrite the explicit reveal()
+  // LandingVideo's handleDone had just made moments earlier, dropping an
+  // already-unlocked visitor onto the board mid-click-through instead of
+  // the film they'd just clicked through the whole entry sequence to
+  // watch. Fixed by making the click-through path always play the film
+  // regardless of unlock state, confirmed by this test's own earlier
+  // version (click through, film must play).
+  // (2) Owner-reported: that fix went too far the other way — a device
+  // that had already watched the film still replayed it on *every* fresh
+  // "/" load, because nothing on the landing page itself ever consulted
+  // the persisted unlock flag before showing the seal at all; only a
+  // direct /gallery deep link ever skipped it. Fixed by redirecting
+  // straight to /gallery from "/" itself, before any click, once the gate
+  // resolves already-unlocked (LandingVideo.tsx) — the same thing a
+  // direct /gallery deep link already does, now also from "/". This
+  // replaces the previous version of this test, which asserted the
+  // opposite (click through still plays the film) — that's no longer the
+  // product's intent for an already-unlocked device.
+  test("an already-unlocked device skips the whole entry sequence on a fresh '/' load", async ({
     page,
     browserName,
   }) => {
@@ -69,28 +81,18 @@ test.describe("entry sequence", () => {
       )
       .toBe(true);
 
-    // Now the real scenario: a fresh visit starting from the landing page,
-    // clicking through the entry sequence exactly as a first-time visitor
-    // would, on this now-already-unlocked device.
+    // Now the real scenario: a fresh visit starting from the landing
+    // page, on this now-already-unlocked device — no click at all.
     await page.goto("/");
-    await page.getByRole("button", { name: "Enter ALL LIFE" }).click();
-    await expect(page).toHaveURL(/\/gallery$/, { timeout: 15000 });
+    await expect(page).toHaveURL(/\/gallery$/, { timeout: 5000 });
 
-    const video = page.locator("video").last();
-    await expect(video).toBeVisible();
-    await expect
-      .poll(async () => video.evaluate((el: HTMLVideoElement) => el.paused))
-      .toBe(false);
-
-    // Found in review (Greptile, PR #8): toBeVisible() doesn't check
-    // opacity, only bounding box + visibility — FilmStage.tsx's own hidden
-    // state (opacity: 0, zIndex: -1, not display: none) still has a real,
-    // non-empty box, so the checks above alone could pass even if the
-    // regression this test exists to catch (Gallery.tsx's mount effect
-    // re-hiding the film) somehow stopped short of also pausing the video.
-    // Asserting the stage's own real computed opacity directly is immune
-    // to that — 1 only when FilmStage.tsx's revealedLayerStyle is active.
-    await expect(page.getByTestId("film-stage")).toHaveCSS("opacity", "1");
+    // Not just skipped quickly — the film must never have been shown at
+    // all. Asserting the stage's own real computed opacity directly
+    // (rather than toBeVisible(), which doesn't check it) is what
+    // actually proves this: FilmStage.tsx's hidden state (opacity: 0,
+    // zIndex: -1, not display: none) still has a real, non-empty box.
+    await expect(page.getByTestId("film-stage")).toHaveCSS("opacity", "0");
+    await expect(page.getByRole("button", { name: "Enter ALL LIFE" })).not.toBeVisible();
   });
 
   test("Skip jumps straight to /gallery without waiting out the full sequence", async ({ page }) => {
