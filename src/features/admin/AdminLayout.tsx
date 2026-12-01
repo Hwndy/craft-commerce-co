@@ -1,11 +1,144 @@
-import { AdminSectionPlaceholder } from "./components/AdminSectionPlaceholder";
+import { useRef, useState } from "react";
 
+import { Button } from "@/components/ui/button";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Skeleton } from "@/components/ui/skeleton";
+
+import { AdminEditDrawer } from "./components/AdminEditDrawer";
+import { LayoutPreview } from "./components/LayoutPreview";
+import { NodeLayoutForm, type NodeLayoutFormHandle } from "./components/NodeLayoutForm";
+import {
+  useAutoLayoutRegion,
+  useLayoutRegions,
+  useRegionLayoutNodes,
+  type AdminLayoutNode,
+} from "./lib/adminLayout";
+
+/**
+ * T8's real Layout admin (FR-8.11) — replaces AdminSectionPlaceholder.
+ *
+ * The numeric overrides and "Auto layout" button are real and atomic
+ * (migration 0013), but as of this task none of today's real rendering
+ * (Collage, Shop, ListRegion's own fallback) reads canvas_nodes'
+ * x/y/width/height/rotation — docs/decisions.md D-96. This screen is
+ * genuinely useful tooling for whichever future node type does read
+ * them; it has no visible effect on the live site today.
+ */
 export default function AdminLayout() {
+  const {
+    data: regions,
+    isLoading: regionsLoading,
+    isError: regionsError,
+    refetch: refetchRegions,
+  } = useLayoutRegions();
+  const [selectedRegionOverride, setSelectedRegionOverride] = useState<string | null>(null);
+  const selectedRegion = selectedRegionOverride ?? regions?.[0] ?? null;
+
+  const {
+    data: nodes,
+    isLoading: nodesLoading,
+    isError: nodesError,
+    refetch: refetchNodes,
+  } = useRegionLayoutNodes(selectedRegion);
+  const autoLayout = useAutoLayoutRegion(selectedRegion ?? "");
+
+  const [editing, setEditing] = useState<AdminLayoutNode | null>(null);
+  const formRef = useRef<NodeLayoutFormHandle>(null);
+
+  // Same "don't let the Sheet's own X/Escape/overlay-click skip the
+  // unsaved-changes check" fix every other admin edit drawer already has.
+  function requestClose() {
+    if (formRef.current && !formRef.current.confirmClose()) return;
+    setEditing(null);
+  }
+
   return (
-    <AdminSectionPlaceholder
-      title="Layout"
-      task="T8"
-      description="Numeric overrides for each node's position, size, rotation and layer, plus an Auto layout button to regenerate rings and spirals."
-    />
+    <main className="p-6">
+      <h1 className="mb-4 text-2xl font-heading">Layout</h1>
+
+      {regionsError ? (
+        <div className="rounded-md border border-destructive/40 bg-destructive/10 p-4 text-sm">
+          <p className="text-destructive">Couldn't load regions.</p>
+          <Button type="button" variant="pill-outline" size="sm" className="mt-2" onClick={() => refetchRegions()}>
+            Try again
+          </Button>
+        </div>
+      ) : regionsLoading ? (
+        <Skeleton className="h-10 w-48" />
+      ) : (regions ?? []).length === 0 ? (
+        <p className="text-sm text-muted-foreground">No regions have any layout nodes yet.</p>
+      ) : (
+        <>
+          <div className="mb-4 max-w-xs">
+            <Select value={selectedRegion ?? undefined} onValueChange={setSelectedRegionOverride}>
+              <SelectTrigger aria-label="Region">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {(regions ?? []).map((r) => (
+                  <SelectItem key={r} value={r}>
+                    {r}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+
+          {nodesError ? (
+            <div className="rounded-md border border-destructive/40 bg-destructive/10 p-4 text-sm">
+              <p className="text-destructive">Couldn't load this region's nodes.</p>
+              <Button type="button" variant="pill-outline" size="sm" className="mt-2" onClick={() => refetchNodes()}>
+                Try again
+              </Button>
+            </div>
+          ) : nodesLoading ? (
+            <Skeleton className="h-48 w-full" />
+          ) : (
+            <>
+              <LayoutPreview nodes={nodes ?? []} selectedId={editing?.id ?? null} />
+
+              <div className="my-4 flex items-center justify-between">
+                <p className="text-sm text-muted-foreground">
+                  {(nodes ?? []).length} node{(nodes ?? []).length === 1 ? "" : "s"}
+                </p>
+                <Button
+                  type="button"
+                  variant="pill-outline"
+                  size="sm"
+                  disabled={(nodes ?? []).length === 0 || autoLayout.isPending}
+                  onClick={() => autoLayout.mutate(nodes ?? [])}
+                >
+                  {autoLayout.isPending ? "Laying out…" : "Auto layout"}
+                </Button>
+              </div>
+
+              <div className="space-y-2">
+                {(nodes ?? []).map((node) => (
+                  <button
+                    key={node.id}
+                    type="button"
+                    onClick={() => setEditing(node)}
+                    className="w-full rounded-md border border-border p-3 text-left text-sm hover:bg-accent"
+                  >
+                    <span className="font-medium">{node.nodeType}</span>
+                    <span className="ml-2 text-muted-foreground">
+                      x {node.x}, y {node.y}, layer {node.layer}
+                    </span>
+                  </button>
+                ))}
+              </div>
+            </>
+          )}
+        </>
+      )}
+
+      <AdminEditDrawer
+        open={editing !== null}
+        onOpenChange={(open) => !open && requestClose()}
+        title={editing?.nodeType ?? ""}
+      >
+        {editing !== null && <NodeLayoutForm ref={formRef} key={editing.id} node={editing} onClose={() => setEditing(null)} />}
+      </AdminEditDrawer>
+    </main>
   );
 }

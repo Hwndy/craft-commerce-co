@@ -42,7 +42,7 @@
 - [x] Edit Contact and home meta (markdown body, SEO title, SEO description) with a live preview. **Not About** — migration 0007_delete_about_region (docs/decisions.md D-71) removed that region outright before this task started; there is no About content left anywhere in the app for a `pages` row to back (D-95).
 
 ### T8. Layout (FR-8.11)
-- [ ] Layout screen listing nodes per region with numeric overrides for x, y, width, height, rotation and layer, plus an "Auto layout" button that regenerates rings and spirals. A small read-only preview of the board. No drag-and-drop editor (out of scope, D-13).
+- [x] Layout screen listing nodes per region with numeric overrides for x, y, width, height, rotation and layer, plus an "Auto layout" button that regenerates rings and spirals. A small read-only preview of the board. No drag-and-drop editor (out of scope, D-13). (docs/decisions.md D-96 — no real node type reads these columns live today; tooling built and working regardless, per owner's "go ahead")
 
 ### T9. Enquiries (FR-7.5)
 - [ ] Inbox with unread count, read/unread toggle, status, product link, CSV export.
