@@ -201,6 +201,17 @@ test.describe("canvas gestures", () => {
   }) => {
     test.skip(browserName === "webkit", "WebKit build in this environment cannot decode HLS — see D-27");
     await revealBoard(page); // Continue's own flyTo (T10) leaves the camera at collage.
+
+    // "collage" is a centred region now (docs/decisions.md D-98) — its
+    // camera depends on the real viewport, like shop-wall/contact below,
+    // so it's computed here rather than hardcoded.
+    const viewport = page.viewportSize();
+    if (!viewport) throw new Error("expected a real viewport size");
+    const collageCamera = {
+      x: 2362 - viewport.width / (2 * 1.5),
+      y: -736 - viewport.height / (2 * 1.5),
+      zoom: 1.5,
+    };
     // T10 wired CanvasChrome into Gallery.tsx for the first time — this is
     // its first real-page exercise of Guided mode, not just CanvasChrome's
     // own isolated component tests. Landing (the only other guided-path
@@ -217,9 +228,9 @@ test.describe("canvas gestures", () => {
     // to the nearest path viewpoint to wherever the camera actually is
     // (useGuidedModeStore.ts), which is collage here.
     await modeButton.click(); // Guided -> Explore: keeps the camera at collage.
-    await expect.poll(() => getCamera(page)).toEqual({ x: 2000, y: -1200, zoom: 1 });
+    await expect.poll(() => getCamera(page)).toEqual(collageCamera);
     await modeButton.click(); // Explore -> Guided: resyncs currentIndex to collage.
-    await expect.poll(() => getCamera(page)).toEqual({ x: 2000, y: -1200, zoom: 1 });
+    await expect.poll(() => getCamera(page)).toEqual(collageCamera);
 
     await page.getByRole("button", { name: "Previous" }).click();
     await expect.poll(() => getCamera(page)).toEqual({ x: -2000, y: -1200, zoom: 1 });
@@ -227,7 +238,7 @@ test.describe("canvas gestures", () => {
 
     // "Next: Collage" — names the real target (docs/decisions.md D-45), not a bare "Next".
     await page.getByRole("button", { name: "Next: Collage" }).click();
-    await expect.poll(() => getCamera(page)).toEqual({ x: 2000, y: -1200, zoom: 1 });
+    await expect.poll(() => getCamera(page)).toEqual(collageCamera);
     await expect(page.locator("[data-photo-id]").first()).toBeVisible();
 
     // T2 (found by the owner, docs/decisions.md D-60): Shop's two regions
@@ -242,8 +253,7 @@ test.describe("canvas gestures", () => {
     // only ever seeded a floor product, so the wall assertion previously
     // only ever exercised the region's empty-rect fallback, never a real
     // card that could actually be cropped (now seeded in ci.yml too).
-    const viewport = page.viewportSize();
-    if (!viewport) throw new Error("expected a real viewport size");
+    // (viewport was already computed above, for collageCamera.)
 
     async function expectFullyInViewport(locator: ReturnType<Page["getByRole"]>) {
       const box = await locator.boundingBox();

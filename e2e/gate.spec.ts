@@ -107,8 +107,15 @@ test.describe("first-watch gate", () => {
     await expect(page.locator('section[data-region-id="gallery"]')).toBeVisible();
 
     // T10: Continue hands the visitor off to the collage, not wherever
-    // Explore-mode panning happened to leave the camera.
-    const collageViewpoint = { x: 2000, y: -1200 };
+    // Explore-mode panning happened to leave the camera. "collage" is a
+    // centred region now (docs/decisions.md D-98), so this depends on the
+    // real viewport rather than being a fixed top-left corner.
+    const viewport = page.viewportSize();
+    if (!viewport) throw new Error("expected a real viewport size");
+    const collageViewpoint = {
+      x: 2362 - viewport.width / (2 * 1.5),
+      y: -736 - viewport.height / (2 * 1.5),
+    };
     await expect
       .poll(async () => {
         const camera = page.locator("[data-camera-x]").first();

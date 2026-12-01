@@ -21,9 +21,9 @@ describe("viewpoints", () => {
     expect(getViewpoint("collage")).toEqual({
       key: "collage",
       label: "Collage",
-      x: 2000,
-      y: -1200,
-      zoom: 1,
+      x: 2362,
+      y: -736,
+      zoom: 1.5,
       sortOrder: 2,
       inGuidedPath: true,
     });
@@ -111,8 +111,8 @@ describe("cameraForViewpoint", () => {
 
   const viewport = { width: 1000, height: 800 };
 
-  it("returns the raw viewpoint unchanged for every region except landing/contact/shop-wall/shop-floor", () => {
-    for (const key of ["gallery", "collage"]) {
+  it("returns the raw viewpoint unchanged for every region except landing/contact/shop-wall/shop-floor/collage", () => {
+    for (const key of ["gallery"]) {
       const viewpoint = getViewpoint(key);
       expect(cameraForViewpoint(viewpoint, viewport)).toEqual(viewpoint);
     }
@@ -120,16 +120,19 @@ describe("cameraForViewpoint", () => {
 
   // T6 (found in review, Greptile/CodeRabbit, PR #3): Contact's own
   // Region placement treats the viewpoint's x/y as the panel's *centre*,
-  // unlike Gallery/Collage — this is the one place that distinction is
-  // resolved, so every flyTo/setCamera call site shares it. Shop's two
-  // regions (T2) joined this set afterwards (found by the owner, docs/
-  // decisions.md D-60): each is seeded with exactly one small product card
-  // deliberately centred on the region's own viewpoint coordinate, so the
-  // same raw-top-left landing cropped roughly half of it on arrival.
-  // "landing" joined it last (D-81, the board's centre seal) — same bug,
-  // caught the same way, once something real finally sat at (0,0).
-  it("centres the camera on landing/contact/shop-wall/shop-floor's viewpoint instead of using it as the raw top-left", () => {
-    for (const key of ["landing", "contact", "shop-wall", "shop-floor"]) {
+  // unlike Gallery — this is the one place that distinction is resolved,
+  // so every flyTo/setCamera call site shares it. Shop's two regions (T2)
+  // joined this set afterwards (found by the owner, docs/decisions.md
+  // D-60): each is seeded with exactly one small product card deliberately
+  // centred on the region's own viewpoint coordinate, so the same
+  // raw-top-left landing cropped roughly half of it on arrival. "landing"
+  // joined it next (D-81, the board's centre seal) — same bug, caught the
+  // same way, once something real finally sat at (0,0). "collage" joined
+  // last (D-98, client feedback) — not a cropped-content bug this time,
+  // but the same underlying fix: a straight zoom bump while still a raw
+  // top-left corner pushed the seeded photo stack out of frame on mobile.
+  it("centres the camera on landing/contact/shop-wall/shop-floor/collage's viewpoint instead of using it as the raw top-left", () => {
+    for (const key of ["landing", "contact", "shop-wall", "shop-floor", "collage"]) {
       const viewpoint = getViewpoint(key);
       const camera = cameraForViewpoint(viewpoint, viewport);
       expect(camera).not.toEqual(viewpoint);

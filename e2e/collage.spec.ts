@@ -33,9 +33,10 @@ async function revealBoard(page: Page) {
 /**
  * Flies the camera (via the keyboard — no CanvasChrome/minimap wiring
  * exists yet, deferred to T10, and no internal store is exposed to tests)
- * so the collage viewpoint (2000, -1200 — docs/decisions.md D-71, Step 6's
- * board reposition) is centred and the whole cluster fits on screen,
- * regardless of the project/device's real viewport size.
+ * so the collage's photo cluster — centred on COLLAGE_CONTENT_ORIGIN,
+ * src/canvas/viewpoints.ts, still (2000, -1200) and untouched by D-98's
+ * camera-centring change below — is centred and the whole cluster fits
+ * on screen, regardless of the project/device's real viewport size.
  *
  * Zooms out to the camera's floor (DEFAULT_ZOOM_LIMITS.min, 0.15 — "-"
  * enough times to clamp there from any starting zoom) first, so the
@@ -48,6 +49,11 @@ async function revealBoard(page: Page) {
  * count — since useBoardKeyboard.ts's pan step is a fixed 80 screen-px
  * divided by the *current* zoom, which only this script's own zoom-out
  * step has just changed.
+ *
+ * Note this target is deliberately NOT the collage *viewpoint*'s own
+ * camera-landing coordinate (2362, -736 since D-98, docs/decisions.md) —
+ * this function pans independently of that, via raw keyboard presses, to
+ * reach the content cluster itself regardless of where a flyTo would land.
  */
 async function panToCollage(page: Page) {
   const viewport = page.viewportSize();

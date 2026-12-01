@@ -80,8 +80,14 @@ describe("CollageChrome", () => {
   });
 
   it("renders nothing when the camera isn't near the collage viewpoint", async () => {
+    // "collage" is a centred region now (docs/decisions.md D-98), so
+    // nearestViewpoint() compares true centres, not raw x/y — (0,0) is no
+    // longer unambiguously far from collage's mock centre (2000,1200).
+    // Park the camera exactly on "gallery"'s own (non-centred) raw
+    // top-left instead, which is unambiguously nearer to gallery than to
+    // collage under either semantics.
     useCameraStore.setState({
-      camera: { x: 0, y: 0, zoom: 1 },
+      camera: { x: 2000, y: 0, zoom: 1 },
       viewport: { width: 1000, height: 800 },
       isFlying: false,
     });
@@ -133,6 +139,12 @@ describe("CollageChrome", () => {
 
     useCameraStore.getState().setCamera({ x: 999, y: 999, zoom: 2 });
     fireEvent.click(screen.getByRole("button", { name: "Recentre" }));
-    await waitFor(() => expect(useCameraStore.getState().camera.x).toBeCloseTo(2000));
+    // "collage" is a centred region (docs/decisions.md D-98) — Recentre
+    // now goes through cameraForViewpoint, so the camera's own top-left
+    // lands at the viewpoint's x/y *minus* half the viewport (zoom 1,
+    // viewport 1000×800, from setCameraNearCollage() above), not the raw
+    // viewpoint x/y itself.
+    await waitFor(() => expect(useCameraStore.getState().camera.x).toBeCloseTo(1500));
+    expect(useCameraStore.getState().camera.y).toBeCloseTo(800);
   });
 });

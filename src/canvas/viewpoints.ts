@@ -8,9 +8,13 @@ import type { Camera, Viewpoint } from "./types";
  * (offline, etc.). Keeps `landing`/`gallery` at the exact positions Phase
  * 1's entry sequence and gate flow were verified against, so this can
  * never silently move the camera somewhere those tests don't expect.
- * `collage` is included too (matching supabase/seed.sql exactly) because
- * Gallery.tsx's Collage region (T8) reads its centre synchronously at
- * mount — before the real query can possibly have resolved yet.
+ * `collage` is included too (matching supabase/seed.sql exactly): CanvasChrome's
+ * minimap/region-tab row (rendered unconditionally alongside Collage)
+ * calls `listViewpoints()` synchronously at mount, before the real query
+ * can possibly have resolved yet — Gallery.tsx's own `<Collage>` call no
+ * longer reads this entry directly (see COLLAGE_CONTENT_ORIGIN below,
+ * docs/decisions.md D-98), but CanvasChrome still needs a real "collage"
+ * entry to exist in whatever registry is active at that first render.
  * `shop-wall`/`shop-floor` are here for the exact same reason (T2): Gallery
  * renders both ShopRegion instances unconditionally alongside Collage, so
  * their `getViewpoint()` calls are just as synchronous and would otherwise
@@ -59,9 +63,28 @@ const fallbackViewpoints: Record<string, Viewpoint> = {
   collage: {
     key: "collage",
     label: "Collage",
-    x: 2000,
-    y: -1200,
-    zoom: 1,
+    // Client feedback (docs/decisions.md D-98): a straight zoom bump to 2
+    // (keeping this a raw top-left corner, like every other non-centred
+    // region) broke mobile photo clickability — the mobile strips
+    // layout's own stack-origin inset and offsets already use almost the
+    // entire narrowest configured viewport's width at zoom 1. Fixed
+    // properly: "collage" now joins CENTERED_REGION_KEYS below, and this
+    // x/y is a CAMERA CENTRE (not the content's own layout origin — that
+    // stays the fixed COLLAGE_CONTENT_ORIGIN Gallery.tsx now uses
+    // directly, unchanged, so every already-verified photo position is
+    // untouched). This x/y/zoom were solved for, not guessed: a small
+    // standalone harness (same technique as D-79/D-80) computed the
+    // seeded 8-photo fixture's one guaranteed-unobstructed card (the
+    // stack's last, at world (2000+200+7*offsetX, -1200+200+7*offsetY)
+    // from COLLAGE_CONTENT_ORIGIN) and swept candidate (centre, zoom)
+    // pairs against every configured viewport (390×664, 412×839,
+    // 1280×720) for the one maximising the worst-case margin to any
+    // screen edge. zoom 2 only just barely fit (≈0px margin once
+    // CanvasChrome's own chrome bars are allowed for) — 1.5 leaves a
+    // comfortable ~46-106px margin on every configured project.
+    x: 2362,
+    y: -736,
+    zoom: 1.5,
     sortOrder: 2,
     inGuidedPath: true,
   },
@@ -127,10 +150,13 @@ const fallbackViewpoints: Record<string, Viewpoint> = {
  *
  * Centre (0, 600) and zoom 0.18 are a fixed approximation of the four
  * main quadrants' own centres after this step's reposition — gallery
- * (-2000,-1200), collage (2000,-1200), shop (2000,1800), contact
- * (-2000,1200) — not a live `fitRectToViewport` fit. Treated as a centred
- * point exactly like `contact`/`shop-wall`/`shop-floor` above — pass it
- * through `cameraFromCenter`, never used as a raw camera position.
+ * (-2000,-1200), collage's own content (2000,-1200, COLLAGE_CONTENT_ORIGIN
+ * below — not collage's own viewpoint x/y, a camera centre since
+ * docs/decisions.md D-98 and well short of this overview's own extreme
+ * zoom-out to matter), shop (2000,1800), contact (-2000,1200) — not a
+ * live `fitRectToViewport` fit. Treated as a centred point exactly like
+ * `contact`/`shop-wall`/`shop-floor` above — pass it through
+ * `cameraFromCenter`, never used as a raw camera position.
  */
 export const OVERVIEW_VIEWPOINT: Viewpoint = {
   key: "overview",
@@ -172,17 +198,16 @@ export function listViewpoints(): Viewpoint[] {
 
 /**
  * Region keys whose own Region placement treats the viewpoint's x/y as the
- * panel's *centre* — distinct from Gallery/Collage, where a flyTo/
- * setCamera(viewpoint) call landing with that same x/y as the camera's own
+ * panel's *centre* — distinct from Gallery, where a flyTo/setCamera
+ * (viewpoint) call landing with that same x/y as the camera's own
  * top-left is the already-tested, intentional behaviour (interpolateCamera
- * in math.ts is built to end there exactly; e2e/product-overlay.spec.ts's
- * revealBoard() already asserts that literally for "collage"). Contact
- * (T6, alongside About until docs/decisions.md D-71's Step 9 removed it)
- * was the first case where a visitor can land directly on a region whose
- * real, immediately-readable content — not hidden behind a modal or the
- * film layer — must actually be centred the moment they arrive, rather
- * than left mostly off-screen above/left of the viewport (found in
- * review, Greptile/CodeRabbit, PR #3).
+ * in math.ts is built to end there exactly). Contact (T6, alongside About
+ * until docs/decisions.md D-71's Step 9 removed it) was the first case
+ * where a visitor can land directly on a region whose real,
+ * immediately-readable content — not hidden behind a modal or the film
+ * layer — must actually be centred the moment they arrive, rather than
+ * left mostly off-screen above/left of the viewport (found in review,
+ * Greptile/CodeRabbit, PR #3).
  *
  * shop-wall/shop-floor (T2) turned out to need the same treatment, found
  * afterwards by the owner: unlike Collage's many generative, spread-out
@@ -204,8 +229,31 @@ export function listViewpoints(): Viewpoint[] {
  * (harmless when the spot was empty board). Confirmed by screenshot once
  * the seal was built: landing there showed only its bottom-right quarter,
  * abruptly cropped, the exact same bug shape Contact/Shop already had.
+ *
+ * "collage" joined this set for client feedback (docs/decisions.md D-98):
+ * raising its zoom while it stayed a raw top-left corner pushed the
+ * seeded photo stack's own content out of frame on mobile. Its own x/y
+ * here is now purely a camera centre, decoupled from
+ * COLLAGE_CONTENT_ORIGIN below, which still anchors the actual photo
+ * layout (Gallery.tsx's own `<Collage>` call) exactly where it always
+ * has — this exception only ever affects where the *camera* lands, never
+ * where photos are positioned in world space.
  */
-const CENTERED_REGION_KEYS = new Set(["landing", "contact", "shop-wall", "shop-floor"]);
+const CENTERED_REGION_KEYS = new Set(["landing", "contact", "shop-wall", "shop-floor", "collage"]);
+
+/**
+ * Where the collage's own photo stack actually originates in world space
+ * (the stack-origin corner `stripsLayout`'s own inset/offsets build out
+ * from) — Gallery.tsx's `<Collage centerX/centerY>` call uses this
+ * directly, not `getViewpoint("collage").x/.y`, now that the latter is a
+ * camera centre (CENTERED_REGION_KEYS above, docs/decisions.md D-98) and
+ * the two have to stay independent: moving the camera's own landing spot
+ * must never also move where the already-tuned, already-verified photo
+ * positions themselves render. Equal to collage's own pre-D-98 x/y
+ * (2000, -1200) — nothing about the actual layout changed, only what the
+ * camera looks at on arrival.
+ */
+export const COLLAGE_CONTENT_ORIGIN = { x: 2000, y: -1200 };
 
 /**
  * The camera to use when flying to or setting `viewpoint` directly —

@@ -6,7 +6,7 @@ import { CanvasChrome } from "@/canvas/CanvasChrome";
 import { Region } from "@/canvas/Region";
 import { useCameraStore } from "@/canvas/store";
 import { cameraFromCenter } from "@/canvas/math";
-import { cameraForViewpoint, getViewpoint, OVERVIEW_VIEWPOINT } from "@/canvas/viewpoints";
+import { cameraForViewpoint, COLLAGE_CONTENT_ORIGIN, getViewpoint, OVERVIEW_VIEWPOINT } from "@/canvas/viewpoints";
 import { RegionLabel } from "@/components/brand/RegionLabel";
 import { Collage } from "@/features/collage/Collage";
 import { CollageChrome } from "@/features/collage/CollageChrome";
@@ -160,8 +160,9 @@ export default function Gallery() {
             ("top-left" of the board, per that step's own grid) — the card
             and the viewpoint anyone flies here to see it from had drifted
             completely apart, into different quadrants. Reading the same
-            getViewpoint("gallery") coordinate Collage/ShopRegion/Contact
-            already source their own positions from (below, and T2/T6)
+            getViewpoint("gallery") coordinate ShopRegion/Contact already
+            source their own positions from (below, and T2/T6; Collage's
+            own COLLAGE_CONTENT_ORIGIN, D-98, is the one exception now)
             puts the card exactly where flying to "gallery" lands the
             camera's own top-left corner (gallery is not in viewpoints.ts's
             CENTERED_REGION_KEYS, so that landing IS this Region's own
@@ -219,9 +220,15 @@ export default function Gallery() {
           </RegionLabel>
         </Region>
 
+        {/* COLLAGE_CONTENT_ORIGIN, not getViewpoint("collage").x/.y: the
+         * latter is now a camera centre (docs/decisions.md D-98,
+         * CENTERED_REGION_KEYS), decoupled on purpose from where the
+         * photos themselves actually lay out — moving the camera's own
+         * landing spot must never also move the already-tuned,
+         * already-verified photo positions. */}
         <Collage
-          centerX={getViewpoint("collage").x}
-          centerY={getViewpoint("collage").y}
+          centerX={COLLAGE_CONTENT_ORIGIN.x}
+          centerY={COLLAGE_CONTENT_ORIGIN.y}
           onOpenPhoto={(id) => navigate(`/gallery/photo/${id}`)}
         />
 
