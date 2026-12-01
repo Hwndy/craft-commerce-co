@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 
 import { nearestViewpoint } from "@/canvas/nearestViewpoint";
 import { useCameraStore } from "@/canvas/store";
-import { getViewpoint, listViewpoints } from "@/canvas/viewpoints";
+import { cameraForViewpoint, getViewpoint, listViewpoints } from "@/canvas/viewpoints";
 import { zoomAtViewportCenter, ZOOM_STEP_FACTOR } from "@/canvas/zoomControl";
 import { IconButton } from "@/components/brand/IconButton";
 import { Button } from "@/components/ui/button";
@@ -136,7 +136,11 @@ export function CollageChrome() {
           size="sm"
           onClick={() => {
             const reducedMotion = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
-            void useCameraStore.getState().flyTo(getViewpoint("collage"), { reducedMotion });
+            // cameraForViewpoint, not the raw viewpoint: "collage" is a
+            // centred region now (docs/decisions.md D-98) — flying to its
+            // literal x/y/zoom as a top-left corner would land wrong.
+            const { viewport, flyTo } = useCameraStore.getState();
+            void flyTo(cameraForViewpoint(getViewpoint("collage"), viewport), { reducedMotion });
           }}
         >
           Recentre

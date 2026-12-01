@@ -37,11 +37,19 @@
 -- position — relabelled 'shop-wall' to "The Shop" and dropped
 -- 'shop-floor' from the guided path (it's still a real viewpoint, just
 -- `in_guided_path = false` — see that migration's own comment).
+--
+-- D-98 (migration 0014, client feedback 1 Dec 2026): 'collage' is no
+-- longer (2000, -1200, zoom 1) — src/canvas/viewpoints.ts's own
+-- CENTERED_REGION_KEYS now includes it, so this x/y/zoom is a camera
+-- centre solved against the seeded 8-photo fixture's real clickability
+-- margin, not the raw top-left corner every other row above still is.
+-- The photo layout's own origin is unchanged (COLLAGE_CONTENT_ORIGIN,
+-- same file) — only where the camera lands moved.
 insert into public.viewpoints (key, label, x, y, zoom, sort_order, in_guided_path)
 values
   ('landing', 'Landing', 0, 0, 1, 0, true),
   ('gallery', 'Gallery', -2000, -1200, 1, 1, true),
-  ('collage', 'Collage', 2000, -1200, 1, 2, true),
+  ('collage', 'Collage', 2362, -736, 1.5, 2, true),
   ('shop', 'Shop', 2000, 1800, 1, 3, false),
   ('shop-wall', 'The Shop', 2000, 1200, 1, 4, true),
   ('shop-floor', 'Shop (floor)', 2000, 1200, 1, 5, false),

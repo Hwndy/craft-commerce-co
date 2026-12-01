@@ -24,6 +24,11 @@ async function revealBoard(page: Page) {
   await expect(page.locator('section[data-region-id="gallery"]')).toBeVisible();
   await video.evaluate((el: HTMLVideoElement) => el.pause());
 
+  // "collage" is a centred region now (docs/decisions.md D-98) — its
+  // camera depends on the real viewport, so it's computed here rather
+  // than hardcoded (see e2e/photo-viewer.spec.ts's own revealBoard).
+  const viewport = page.viewportSize();
+  if (!viewport) throw new Error("expected a real viewport size");
   const camera = page.locator("[data-camera-x]").first();
   await expect
     .poll(async () => ({
@@ -31,7 +36,11 @@ async function revealBoard(page: Page) {
       y: Number(await camera.getAttribute("data-camera-y")),
       zoom: Number(await camera.getAttribute("data-camera-zoom")),
     }))
-    .toEqual({ x: 2000, y: -1200, zoom: 1 }); // collage (docs/decisions.md D-71, Step 6's board reposition)
+    .toEqual({
+      x: 2362 - viewport.width / (2 * 1.5),
+      y: -736 - viewport.height / (2 * 1.5),
+      zoom: 1.5,
+    });
 }
 
 test.describe("product overlay (T3)", () => {

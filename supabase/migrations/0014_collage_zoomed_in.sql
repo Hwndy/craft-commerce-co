@@ -1,0 +1,25 @@
+-- Migration 0014_collage_zoomed_in (docs/decisions.md D-98, client
+-- feedback: Continue/guided-mode arrival at the collage read as too
+-- zoomed out — the same zoom:1 default every other viewpoint uses).
+--
+-- A straight zoom bump (zoom: 2, keeping this a raw top-left corner) was
+-- tried first and reverted — real CI caught it breaking mobile photo
+-- clickability, since the mobile strips layout's own stack-origin inset
+-- and offsets (src/features/collage/lib/layout.ts) already use almost
+-- the entire narrowest configured viewport's width at zoom 1. Fixed
+-- properly instead: 'collage' now joins src/canvas/viewpoints.ts's
+-- CENTERED_REGION_KEYS, and this x/y/zoom is a camera CENTRE, not the
+-- content's own layout origin (that stays fixed —
+-- COLLAGE_CONTENT_ORIGIN, same file — so every already-verified photo
+-- position is untouched). These exact numbers were solved for with a
+-- small standalone harness (same technique as D-79/D-80): swept
+-- candidate (centre, zoom) pairs against the seeded 8-photo fixture's
+-- one guaranteed-unobstructed card (the stack's last) across every
+-- configured viewport (390×664, 412×839, 1280×720), for the one
+-- maximising the worst-case margin to any screen edge.
+--
+-- Data-only: the viewpoints table, columns and RLS policies from
+-- migration 0002 are unchanged. Still a migration, not a hand-edit,
+-- because it changes a real row already live in production (CLAUDE.md:
+-- "when you create or change a database object, write a migration...").
+update public.viewpoints set x = 2362, y = -736, zoom = 1.5 where key = 'collage';
