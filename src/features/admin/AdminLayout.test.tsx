@@ -134,7 +134,7 @@ describe("AdminLayout", () => {
 
     render(<AdminLayout />);
     await user.click(screen.getByRole("button", { name: "Auto layout" }));
-    expect(mutate).toHaveBeenCalledWith(nodes);
+    expect(mutate).toHaveBeenCalledWith({ region: "about", nodes });
   });
 
   it("opens the drawer with the clicked node's own form", async () => {
@@ -162,5 +162,38 @@ describe("AdminLayout", () => {
 
     await user.click(screen.getByRole("button", { name: "Simulate close" }));
     expect(screen.queryByTestId("node-layout-form")).not.toBeInTheDocument();
+  });
+
+  // Found in review (CodeRabbit, PR #45) — same race AdminProducts.test.tsx
+  // already guards against: a node's own save/delete request isn't
+  // cancelled just because the admin closed its drawer and opened a
+  // different node's instead, so the callback that first drawer's
+  // NodeLayoutForm instance was given can still fire well after a
+  // different node's drawer is already open.
+  it("doesn't let a stale onClose from a since-abandoned node close whatever drawer is open now", async () => {
+    const user = userEvent.setup();
+    mockRegions(["about"]);
+    mockNodes([node({ id: "n1", nodeType: "label-a" }), node({ id: "n2", nodeType: "label-b" })]);
+    useAutoLayoutRegionMock.mockReturnValue({ mutate: vi.fn(), isPending: false });
+
+    render(<AdminLayout />);
+
+    await user.click(screen.getByRole("button", { name: /label-a/ }));
+    const staleOnClose = nodeLayoutFormPropsSpy.mock.calls.at(-1)![0].onClose as () => void;
+
+    // Dismiss label-a's drawer via the Sheet's own close control (not the
+    // stub's "Simulate close", which would fire the real onClose) and
+    // open label-b instead — Radix's Sheet hides the background list
+    // from the accessibility tree while open, so label-b's row has to be
+    // clicked after this one closes.
+    await user.click(screen.getByRole("button", { name: "Close" }));
+    await user.click(screen.getByRole("button", { name: /label-b/ }));
+    expect(nodeLayoutFormPropsSpy).toHaveBeenLastCalledWith(expect.objectContaining({ node: expect.objectContaining({ id: "n2" }) }));
+
+    // label-a's save finally settles and calls the onClose it was given —
+    // this must not touch label-b's still-open drawer.
+    staleOnClose();
+    expect(screen.getByTestId("node-layout-form")).toBeInTheDocument();
+    expect(nodeLayoutFormPropsSpy).toHaveBeenLastCalledWith(expect.objectContaining({ node: expect.objectContaining({ id: "n2" }) }));
   });
 });

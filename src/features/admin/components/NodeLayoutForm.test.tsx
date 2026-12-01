@@ -1,5 +1,5 @@
 import type { Ref } from "react";
-import { render, screen } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 import { describe, expect, it, vi } from "vitest";
@@ -67,6 +67,19 @@ describe("NodeLayoutForm", () => {
     expect(onClose).not.toHaveBeenCalled();
   });
 
+  it("rejects an empty X instead of silently saving 0 — found in review, CodeRabbit, PR #45", async () => {
+    const user = userEvent.setup();
+    const onClose = vi.fn();
+    renderForm({ node: node(), onClose });
+
+    await user.clear(screen.getByLabelText("X"));
+    await user.click(screen.getByRole("button", { name: "Save" }));
+
+    expect(await screen.findByText("X is required")).toBeInTheDocument();
+    expect(updateMutateAsync).not.toHaveBeenCalled();
+    expect(onClose).not.toHaveBeenCalled();
+  });
+
   it("saves the entered values and closes", async () => {
     const user = userEvent.setup();
     const onClose = vi.fn();
@@ -101,5 +114,28 @@ describe("NodeLayoutForm", () => {
     expect(ref.current?.confirmClose()).toBe(false);
 
     confirmSpy.mockRestore();
+  });
+
+  // Placed last — same reason ProductForm.test.tsx's own "disables while
+  // submitting" tests are last there: it permanently swaps
+  // updateMutateAsync's default (resolved) behaviour for a pending one,
+  // which would otherwise leak into tests after it that rely on the
+  // default.
+  it("disables the numeric fields while the save request is in flight — found in review, CodeRabbit, PR #45", async () => {
+    const user = userEvent.setup();
+    let resolveSave!: () => void;
+    updateMutateAsync.mockImplementation(
+      () =>
+        new Promise<void>((resolve) => {
+          resolveSave = resolve;
+        })
+    );
+    renderForm({ node: node(), onClose: vi.fn() });
+
+    await user.click(screen.getByRole("button", { name: "Save" }));
+    expect(screen.getByLabelText("X")).toBeDisabled();
+
+    resolveSave();
+    await waitFor(() => expect(screen.getByLabelText("X")).not.toBeDisabled());
   });
 });

@@ -9,13 +9,34 @@ import { Input } from "@/components/ui/input";
 import { type AdminLayoutNode, useUpdateLayoutNode } from "../lib/adminLayout";
 import { useUnsavedChangesWarning } from "../lib/useUnsavedChangesWarning";
 
+// z.coerce.number() alone treats a cleared field as 0 (`Number("") === 0`,
+// and 0 is a perfectly valid x/y/rotation/layer) instead of flagging it
+// as missing — found in review (CodeRabbit, PR #45). Turning the empty
+// string into `undefined` first means `Number(undefined)` is NaN, which
+// z.coerce.number() itself rejects — a plain `z.string().min(1, ...)`
+// first stage doesn't work here instead, because RHF submits a field the
+// owner never touched (most of them, on every save) as its original
+// *number* default, not a string read from the DOM, and that would fail
+// a string check that was never meant to catch it.
+const emptyToUndefined = (value: unknown) => (value === "" ? undefined : value);
+const requiredNumber = (message: string) => z.preprocess(emptyToUndefined, z.coerce.number({ invalid_type_error: message }));
+
 const schema = z.object({
-  x: z.coerce.number(),
-  y: z.coerce.number(),
-  width: z.coerce.number().positive("Width must be greater than zero"),
-  height: z.coerce.number().positive("Height must be greater than zero"),
-  rotation: z.coerce.number(),
-  layer: z.coerce.number().int("Layer must be a whole number"),
+  x: requiredNumber("X is required"),
+  y: requiredNumber("Y is required"),
+  width: z.preprocess(
+    emptyToUndefined,
+    z.coerce.number({ invalid_type_error: "Width is required" }).positive("Width must be greater than zero")
+  ),
+  height: z.preprocess(
+    emptyToUndefined,
+    z.coerce.number({ invalid_type_error: "Height is required" }).positive("Height must be greater than zero")
+  ),
+  rotation: requiredNumber("Rotation is required"),
+  layer: z.preprocess(
+    emptyToUndefined,
+    z.coerce.number({ invalid_type_error: "Layer is required" }).int("Layer must be a whole number")
+  ),
 });
 type FormValues = z.infer<typeof schema>;
 
@@ -81,19 +102,39 @@ export const NodeLayoutForm = forwardRef<NodeLayoutFormHandle, NodeLayoutFormPro
             <label htmlFor="node-x" className="text-sm font-medium">
               X
             </label>
-            <Input id="node-x" type="number" step="any" {...form.register("x")} />
+            <Input
+              id="node-x"
+              type="number"
+              step="any"
+              disabled={form.formState.isSubmitting}
+              {...form.register("x")}
+            />
+            {form.formState.errors.x && <p className="text-sm text-destructive">{form.formState.errors.x.message}</p>}
           </div>
           <div className="space-y-1">
             <label htmlFor="node-y" className="text-sm font-medium">
               Y
             </label>
-            <Input id="node-y" type="number" step="any" {...form.register("y")} />
+            <Input
+              id="node-y"
+              type="number"
+              step="any"
+              disabled={form.formState.isSubmitting}
+              {...form.register("y")}
+            />
+            {form.formState.errors.y && <p className="text-sm text-destructive">{form.formState.errors.y.message}</p>}
           </div>
           <div className="space-y-1">
             <label htmlFor="node-width" className="text-sm font-medium">
               Width
             </label>
-            <Input id="node-width" type="number" step="any" {...form.register("width")} />
+            <Input
+              id="node-width"
+              type="number"
+              step="any"
+              disabled={form.formState.isSubmitting}
+              {...form.register("width")}
+            />
             {form.formState.errors.width && (
               <p className="text-sm text-destructive">{form.formState.errors.width.message}</p>
             )}
@@ -102,7 +143,13 @@ export const NodeLayoutForm = forwardRef<NodeLayoutFormHandle, NodeLayoutFormPro
             <label htmlFor="node-height" className="text-sm font-medium">
               Height
             </label>
-            <Input id="node-height" type="number" step="any" {...form.register("height")} />
+            <Input
+              id="node-height"
+              type="number"
+              step="any"
+              disabled={form.formState.isSubmitting}
+              {...form.register("height")}
+            />
             {form.formState.errors.height && (
               <p className="text-sm text-destructive">{form.formState.errors.height.message}</p>
             )}
@@ -111,13 +158,28 @@ export const NodeLayoutForm = forwardRef<NodeLayoutFormHandle, NodeLayoutFormPro
             <label htmlFor="node-rotation" className="text-sm font-medium">
               Rotation (°)
             </label>
-            <Input id="node-rotation" type="number" step="any" {...form.register("rotation")} />
+            <Input
+              id="node-rotation"
+              type="number"
+              step="any"
+              disabled={form.formState.isSubmitting}
+              {...form.register("rotation")}
+            />
+            {form.formState.errors.rotation && (
+              <p className="text-sm text-destructive">{form.formState.errors.rotation.message}</p>
+            )}
           </div>
           <div className="space-y-1">
             <label htmlFor="node-layer" className="text-sm font-medium">
               Layer
             </label>
-            <Input id="node-layer" type="number" step="1" {...form.register("layer")} />
+            <Input
+              id="node-layer"
+              type="number"
+              step="1"
+              disabled={form.formState.isSubmitting}
+              {...form.register("layer")}
+            />
             {form.formState.errors.layer && (
               <p className="text-sm text-destructive">{form.formState.errors.layer.message}</p>
             )}

@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { toast } from "sonner";
 
 import { phyllotaxisAutoLayout } from "@/canvas/autoLayout";
 import { supabase } from "@/lib/supabase";
@@ -133,6 +134,11 @@ export function useUpdateLayoutNode(region: string) {
   });
 }
 
+export interface AutoLayoutRegionInput {
+  region: string;
+  nodes: AdminLayoutNode[];
+}
+
 /**
  * Regenerates every node's own x/y/rotation in one region via the
  * migration 0013 `auto_layout_region` RPC (one statement, all or
@@ -141,18 +147,35 @@ export function useUpdateLayoutNode(region: string) {
  * region's own current node centres, so "Auto layout" re-arranges around
  * roughly where the region already sits rather than always recentring on
  * world (0, 0).
+ *
+ * `region` travels in the mutation's own variables rather than as a hook
+ * parameter closed over at call time — found in review (CodeRabbit,
+ * PR #45): `AdminLayout.tsx` re-renders with a new `region` whenever the
+ * admin switches the region selector, and TanStack Query swaps a
+ * still-pending mutation's callbacks for the new render's closure, so a
+ * hook-parameter `region` could have the RPC write into the right region
+ * while `onSuccess` reconciled the *new*, unrelated region's cache
+ * instead. Reading `region` from `variables` (fixed at the `mutate()`
+ * call that started this request) keeps it tied to the request it
+ * actually came from.
+ *
+ * `onSuccess` invalidates and refetches rather than writing the
+ * submitted node snapshot back into the cache — also found in review: a
+ * node's own width/height can change (via `NodeLayoutForm`, open at the
+ * same time) while this request is in flight, and writing the
+ * pre-request snapshot back would silently discard that edit from the
+ * cache even though the database itself still has it right.
  */
-export function useAutoLayoutRegion(region: string) {
+export function useAutoLayoutRegion() {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: async (nodes: AdminLayoutNode[]): Promise<AdminLayoutNode[]> => {
-      if (nodes.length === 0) return nodes;
+    mutationFn: async ({ nodes }: AutoLayoutRegionInput): Promise<void> => {
+      if (nodes.length === 0) return;
 
       const centerX = nodes.reduce((sum, n) => sum + n.x + n.width / 2, 0) / nodes.length;
       const centerY = nodes.reduce((sum, n) => sum + n.y + n.height / 2, 0) / nodes.length;
       const positions = phyllotaxisAutoLayout(nodes, { centerX, centerY });
-      const positionById = new Map(positions.map((p) => [p.id, p]));
 
       const { error } = await supabase.rpc("auto_layout_region", {
         p_ids: positions.map((p) => p.id),
@@ -161,15 +184,12 @@ export function useAutoLayoutRegion(region: string) {
         p_rotations: positions.map((p) => p.rotation),
       });
       if (error) throw error;
-
-      return nodes.map((node) => {
-        const position = positionById.get(node.id);
-        return position ? { ...node, x: position.x, y: position.y, rotation: position.rotation } : node;
-      });
     },
-    onSuccess: (updated) => {
-      if (updated.length === 0) return;
-      queryClient.setQueryData(ADMIN_LAYOUT_NODES_QUERY_KEY(region), updated);
+    onSuccess: (_data, { region }) => {
+      queryClient.invalidateQueries({ queryKey: ADMIN_LAYOUT_NODES_QUERY_KEY(region) });
+    },
+    onError: () => {
+      toast("Couldn't lay out this region — please try again.");
     },
   });
 }

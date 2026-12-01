@@ -14,6 +14,16 @@ import {
   type AdminLayoutNode,
 } from "./lib/adminLayout";
 
+/** One drawer "session" per open — a fresh random token each time, same
+ * pattern as AdminProducts.tsx's own `EditSession`. Found in review
+ * (CodeRabbit, PR #45): without it, a node's slow-to-settle save could
+ * close whatever *other* node's drawer the admin had since opened — see
+ * the token check on NodeLayoutForm's own `onClose` below. */
+interface EditSession {
+  token: string;
+  node: AdminLayoutNode;
+}
+
 /**
  * T8's real Layout admin (FR-8.11) — replaces AdminSectionPlaceholder.
  *
@@ -40,16 +50,25 @@ export default function AdminLayout() {
     isError: nodesError,
     refetch: refetchNodes,
   } = useRegionLayoutNodes(selectedRegion);
-  const autoLayout = useAutoLayoutRegion(selectedRegion ?? "");
+  const autoLayout = useAutoLayoutRegion();
 
-  const [editing, setEditing] = useState<AdminLayoutNode | null>(null);
+  const [editing, setEditing] = useState<EditSession | null>(null);
   const formRef = useRef<NodeLayoutFormHandle>(null);
+
+  function openEdit(node: AdminLayoutNode) {
+    setEditing({ token: crypto.randomUUID(), node });
+  }
 
   // Same "don't let the Sheet's own X/Escape/overlay-click skip the
   // unsaved-changes check" fix every other admin edit drawer already has.
   function requestClose() {
     if (formRef.current && !formRef.current.confirmClose()) return;
     setEditing(null);
+  }
+
+  function runAutoLayout() {
+    if (!selectedRegion) return;
+    autoLayout.mutate({ region: selectedRegion, nodes: nodes ?? [] });
   }
 
   return (
@@ -95,7 +114,7 @@ export default function AdminLayout() {
             <Skeleton className="h-48 w-full" />
           ) : (
             <>
-              <LayoutPreview nodes={nodes ?? []} selectedId={editing?.id ?? null} />
+              <LayoutPreview nodes={nodes ?? []} selectedId={editing?.node.id ?? null} />
 
               <div className="my-4 flex items-center justify-between">
                 <p className="text-sm text-muted-foreground">
@@ -106,7 +125,7 @@ export default function AdminLayout() {
                   variant="pill-outline"
                   size="sm"
                   disabled={(nodes ?? []).length === 0 || autoLayout.isPending}
-                  onClick={() => autoLayout.mutate(nodes ?? [])}
+                  onClick={runAutoLayout}
                 >
                   {autoLayout.isPending ? "Laying out…" : "Auto layout"}
                 </Button>
@@ -117,7 +136,7 @@ export default function AdminLayout() {
                   <button
                     key={node.id}
                     type="button"
-                    onClick={() => setEditing(node)}
+                    onClick={() => openEdit(node)}
                     className="w-full rounded-md border border-border p-3 text-left text-sm hover:bg-accent"
                   >
                     <span className="font-medium">{node.nodeType}</span>
@@ -135,9 +154,16 @@ export default function AdminLayout() {
       <AdminEditDrawer
         open={editing !== null}
         onOpenChange={(open) => !open && requestClose()}
-        title={editing?.nodeType ?? ""}
+        title={editing?.node.nodeType ?? ""}
       >
-        {editing !== null && <NodeLayoutForm ref={formRef} key={editing.id} node={editing} onClose={() => setEditing(null)} />}
+        {editing !== null && (
+          <NodeLayoutForm
+            ref={formRef}
+            key={editing.token}
+            node={editing.node}
+            onClose={() => setEditing((current) => (current?.token === editing.token ? null : current))}
+          />
+        )}
       </AdminEditDrawer>
     </main>
   );
