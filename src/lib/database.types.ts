@@ -535,6 +535,13 @@ export type Database = {
         Args: { p_ids: string[]; p_sort_orders: number[] };
         Returns: undefined;
       };
+      // Hand-written, not generated (same reason/caveat as the `pages`
+      // table above — docs/decisions.md D-95/D-96): migration
+      // 0013_auto_layout_region added this in Phase 4 T8.
+      auto_layout_region: {
+        Args: { p_ids: string[]; p_xs: number[]; p_ys: number[]; p_rotations: number[] };
+        Returns: undefined;
+      };
     };
     Enums: {
       media_kind: "image" | "video" | "hls";
