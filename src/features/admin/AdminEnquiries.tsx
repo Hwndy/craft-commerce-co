@@ -1,11 +1,166 @@
-import { AdminSectionPlaceholder } from "./components/AdminSectionPlaceholder";
+import { useState } from "react";
 
+import { Button } from "@/components/ui/button";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+
+import { AdminEditDrawer } from "./components/AdminEditDrawer";
+import { AdminList } from "./components/AdminList";
+import { EnquiryDetail, STATUS_OPTIONS } from "./components/EnquiryDetail";
+import {
+  downloadCsv,
+  enquiriesToCsv,
+  useAdminEnquiries,
+  useToggleEnquiryRead,
+  useUpdateEnquiryStatus,
+  type AdminEnquiryRow,
+} from "./lib/adminEnquiries";
+
+function formatDate(iso: string): string {
+  return new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
+}
+
+/**
+ * T9's real Enquiries admin (FR-7.5) — replaces AdminSectionPlaceholder.
+ * Read-only data from the admin's own point of view: nothing here is
+ * authored (name/email/message come from the visitor via submit-enquiry,
+ * T5 Phase 3), so there's no create/delete, no drawer-based form and no
+ * unsaved-changes guard — status and read/unread are each one immediate
+ * mutation, not a staged edit. The detail drawer (EnquiryDetail) exists
+ * only to show the full message without truncating the list row.
+ */
 export default function AdminEnquiries() {
+  const { data: enquiries, isLoading, isError, refetch } = useAdminEnquiries();
+  const updateStatus = useUpdateEnquiryStatus();
+  const toggleRead = useToggleEnquiryRead();
+  // An id, not a captured row snapshot — EnquiryDetail below always reads
+  // the live row out of `enquiries` by this id, so a status/read change
+  // made from inside the drawer (or from the list row behind it) shows up
+  // immediately without this component also having to patch a second,
+  // separately-held copy of the same data in step with the real cache.
+  const [viewingId, setViewingId] = useState<string | null>(null);
+  const viewing = (enquiries ?? []).find((enquiry) => enquiry.id === viewingId) ?? null;
+
+  const unreadCount = (enquiries ?? []).filter((enquiry) => !enquiry.isRead).length;
+
+  function exportCsv() {
+    downloadCsv("enquiries.csv", enquiriesToCsv(enquiries ?? []));
+  }
+
   return (
-    <AdminSectionPlaceholder
-      title="Enquiries"
-      task="T9"
-      description="An inbox with an unread count, read/unread toggle, status, product link and CSV export."
-    />
+    <main className="p-6">
+      <div className="mb-4 flex items-center justify-between gap-3">
+        <div>
+          <h1 className="text-2xl font-heading">Enquiries</h1>
+          {unreadCount > 0 && <p className="text-sm text-muted-foreground">{unreadCount} unread</p>}
+        </div>
+        <Button
+          type="button"
+          variant="pill-outline"
+          onClick={exportCsv}
+          disabled={!enquiries || enquiries.length === 0}
+        >
+          Export CSV
+        </Button>
+      </div>
+
+      {isError ? (
+        <div className="rounded-md border border-destructive/40 bg-destructive/10 p-4 text-sm">
+          <p className="text-destructive">Couldn't load enquiries.</p>
+          <Button type="button" variant="pill-outline" size="sm" className="mt-2" onClick={() => refetch()}>
+            Try again
+          </Button>
+        </div>
+      ) : (
+        <AdminList<AdminEnquiryRow>
+          items={enquiries ?? []}
+          isLoading={isLoading}
+          searchPlaceholder="Search enquiries…"
+          getSearchText={(enquiry) => `${enquiry.name} ${enquiry.email} ${enquiry.message} ${enquiry.productName ?? ""}`}
+          getKey={(enquiry) => enquiry.id}
+          emptyState={(search) => (
+            <p className="text-sm text-muted-foreground">
+              {search ? "No enquiries match your search." : "No enquiries yet."}
+            </p>
+          )}
+          renderItem={(enquiry) => (
+            <div className="flex items-start justify-between gap-3 rounded-md border border-border p-3">
+              {/* No `onItemClick` on AdminList here — it wraps renderItem's
+                  whole output in one <button>, which would nest the status
+                  Select/read-toggle below inside it (same invalid-HTML trap
+                  T5's AdminProducts.tsx already avoided). The product link
+                  is a sibling `<a>` for the same reason — it can't live
+                  inside this button either (interactive content can't
+                  nest), so it sits just below, not inlined with the rest
+                  of the row's own text. */}
+              <div className="min-w-0 flex-1">
+                <button type="button" className="w-full text-left" onClick={() => setViewingId(enquiry.id)}>
+                  <div className="flex items-center gap-2">
+                    {/* Not colour alone: an explicit dot plus bold text for
+                        an unread row, so the state doesn't rely on colour
+                        perception (AGENTS.md §6, WCAG 2.2 AA). */}
+                    {!enquiry.isRead && (
+                      <span className="h-2 w-2 shrink-0 rounded-full bg-primary" aria-hidden="true" />
+                    )}
+                    <p className={enquiry.isRead ? "truncate font-medium" : "truncate font-semibold"}>
+                      {enquiry.name}
+                      {!enquiry.isRead && <span className="sr-only"> (unread)</span>}
+                    </p>
+                  </div>
+                  <p className="text-sm text-muted-foreground">
+                    {enquiry.email} · {formatDate(enquiry.createdAt)}
+                  </p>
+                  <p className="line-clamp-2 text-sm text-muted-foreground">{enquiry.message}</p>
+                </button>
+                {enquiry.productSlug && (
+                  <a
+                    href={`/shop/${enquiry.productSlug}`}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="text-xs underline"
+                  >
+                    View product: {enquiry.productName ?? enquiry.productSlug}
+                  </a>
+                )}
+              </div>
+              <div className="flex shrink-0 flex-col items-end gap-2">
+                <Select value={enquiry.status} onValueChange={(status) => updateStatus.mutate({ id: enquiry.id, status })}>
+                  <SelectTrigger aria-label={`Status for ${enquiry.name}'s enquiry`} className="w-32">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {!STATUS_OPTIONS.some((option) => option.value === enquiry.status) && (
+                      <SelectItem value={enquiry.status}>{enquiry.status}</SelectItem>
+                    )}
+                    {STATUS_OPTIONS.map((option) => (
+                      <SelectItem key={option.value} value={option.value}>
+                        {option.label}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+                <Button
+                  type="button"
+                  variant="pill-outline"
+                  size="sm"
+                  onClick={() => toggleRead.mutate({ id: enquiry.id, isRead: !enquiry.isRead })}
+                >
+                  {enquiry.isRead ? "Mark unread" : "Mark read"}
+                </Button>
+              </div>
+            </div>
+          )}
+        />
+      )}
+
+      <AdminEditDrawer open={viewing !== null} onOpenChange={(open) => !open && setViewingId(null)} title={viewing?.name ?? ""}>
+        {viewing !== null && (
+          <EnquiryDetail
+            enquiry={viewing}
+            onStatusChange={(status) => updateStatus.mutate({ id: viewing.id, status })}
+            onToggleRead={() => toggleRead.mutate({ id: viewing.id, isRead: !viewing.isRead })}
+          />
+        )}
+      </AdminEditDrawer>
+    </main>
   );
 }
