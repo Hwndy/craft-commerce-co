@@ -43,23 +43,45 @@ function mapRow(row: EnquiryWithProduct): AdminEnquiryRow {
   };
 }
 
+// PostgREST's own default `db-max-rows` ceiling — matched, not guessed:
+// a single unfiltered select silently returns at most this many rows
+// (status 200, no error) once the table exceeds it. Found in review
+// (Greptile, PR #48): past 1,000 enquiries, the list/search/unread
+// count/CSV export would all have silently dropped every older row.
+const PAGE_SIZE = 1000;
+
 /** Every enquiry — admin RLS (0003) already grants select of the whole
  * table; there's no "published" concept to filter by here, unlike
  * products/photo_sets. Newest first: an inbox's own natural order, not
  * the manual sort_order T5/T6's catalogues use (enquiries aren't
- * reordered by the admin). */
+ * reordered by the admin). `created_at` alone isn't a stable sort key
+ * for paging across requests (two enquiries can share a timestamp) —
+ * `.order("id")` as a tiebreaker is the same convention `adminProducts.ts`/
+ * `adminPhotos.ts` already use for their own `sort_order` ordering.
+ * Loops over `.range()` until a page comes back short, so the real
+ * row count — not PAGE_SIZE — is what actually bounds how many
+ * requests this makes. A standalone function, not inlined into the
+ * `useQuery` below, so it can be unit-tested directly against a mocked
+ * `supabase.from(...)` chain without React Query's own machinery. */
+export async function fetchAllEnquiries(): Promise<AdminEnquiryRow[]> {
+  const rows: AdminEnquiryRow[] = [];
+  for (let from = 0; ; from += PAGE_SIZE) {
+    const { data, error } = await supabase
+      .from("enquiries")
+      .select("*, products(name, slug)")
+      .order("created_at", { ascending: false })
+      .order("id")
+      .range(from, from + PAGE_SIZE - 1);
+    if (error) throw error;
+    const page = (data ?? []).map(mapRow);
+    rows.push(...page);
+    if (page.length < PAGE_SIZE) break;
+  }
+  return rows;
+}
+
 export function useAdminEnquiries() {
-  return useQuery({
-    queryKey: ADMIN_ENQUIRIES_QUERY_KEY,
-    queryFn: async (): Promise<AdminEnquiryRow[]> => {
-      const { data, error } = await supabase
-        .from("enquiries")
-        .select("*, products(name, slug)")
-        .order("created_at", { ascending: false });
-      if (error) throw error;
-      return (data ?? []).map(mapRow);
-    },
-  });
+  return useQuery({ queryKey: ADMIN_ENQUIRIES_QUERY_KEY, queryFn: fetchAllEnquiries });
 }
 
 function updateCacheFor(id: string, patch: Partial<AdminEnquiryRow>) {
@@ -107,8 +129,18 @@ export function useToggleEnquiryRead() {
   });
 }
 
+// CSV/formula injection (found in review, Greptile, PR #48, security):
+// `name`/`email`/`message` are visitor-controlled (submit-enquiry has no
+// auth) — a message of `=HYPERLINK("https://attacker.example","Open
+// enquiry")` would still be an active formula once the owner opens this
+// export in Excel/Google Sheets/LibreOffice, quoting alone doesn't
+// neutralise a leading formula character. Prefixing a single quote makes
+// every major spreadsheet application treat the cell as plain text.
+const FORMULA_PREFIXES = ["=", "+", "-", "@"];
+
 function csvField(value: string): string {
-  return `"${value.replace(/"/g, '""')}"`;
+  const safe = FORMULA_PREFIXES.some((prefix) => value.startsWith(prefix)) ? `'${value}` : value;
+  return `"${safe.replace(/"/g, '""')}"`;
 }
 
 /** Pure and unit-tested directly, same precedent as slugify()/

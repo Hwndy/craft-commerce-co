@@ -23,9 +23,13 @@ create extension if not exists pgtap;
 
 select plan(8);
 
--- Fixture, inserted as postgres (bypasses RLS: table owner).
-insert into public.enquiries (id, name, email, message, status, is_read)
-values ('00000000-0000-0000-0000-000000000300', 'pgtap-test: enquirer', 'test@example.com', 'pgtap-test: message', 'new', false);
+-- Fixture, inserted as postgres (bypasses RLS: table owner). `is_read`
+-- deliberately omitted (found in review, Greptile, PR #48): setting it
+-- explicitly to false here would make the very next assertion pass even
+-- if the column's own default changed, since it'd just be echoing back
+-- what this insert itself set, not what a real new visitor enquiry gets.
+insert into public.enquiries (id, name, email, message, status)
+values ('00000000-0000-0000-0000-000000000300', 'pgtap-test: enquirer', 'test@example.com', 'pgtap-test: message', 'new');
 
 select results_eq(
   $$ select is_read from public.enquiries where id = '00000000-0000-0000-0000-000000000300' $$,

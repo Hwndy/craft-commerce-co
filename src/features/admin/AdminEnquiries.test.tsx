@@ -140,7 +140,36 @@ describe("AdminEnquiries", () => {
     render(<AdminEnquiries />);
 
     await user.click(screen.getByRole("button", { name: "Mark read" }));
-    expect(toggleReadMutate).toHaveBeenCalledWith({ id: "e1", isRead: true });
+    expect(toggleReadMutate.mock.calls[0][0]).toEqual({ id: "e1", isRead: true });
+  });
+
+  // Found in review (Greptile, PR #48): with no guard, a second click on
+  // the same row before the first write settled could let whichever
+  // request reached the database last win, not whichever the admin
+  // clicked last. The mock mutate() below never calls its own onSettled
+  // callback, so this also proves the button stays disabled until the
+  // real write actually finishes, not just for one tick.
+  it("disables the read-toggle button for a row as soon as it's clicked, until the write settles", async () => {
+    mockEnquiries([enquiry({ id: "e1", isRead: false })]);
+    const user = userEvent.setup();
+    render(<AdminEnquiries />);
+
+    const button = screen.getByRole("button", { name: "Mark read" });
+    expect(button).not.toBeDisabled();
+    await user.click(button);
+    expect(button).toBeDisabled();
+  });
+
+  it("disables the status select for a row as soon as it's changed, until the write settles", async () => {
+    mockEnquiries([enquiry({ id: "e1", status: "new" })]);
+    const user = userEvent.setup();
+    render(<AdminEnquiries />);
+
+    const select = screen.getByRole("combobox", { name: "Status for Jess Carter's enquiry" });
+    expect(select).not.toBeDisabled();
+    await user.click(select);
+    await user.click(await screen.findByRole("option", { name: "Actioned" }));
+    expect(select).toBeDisabled();
   });
 
   it("disables the Export CSV button when there's nothing to export", () => {
@@ -180,9 +209,9 @@ describe("AdminEnquiries", () => {
 
     await user.click(screen.getByRole("button", { name: /^Jess Carter/ }));
     await user.click(screen.getByRole("button", { name: "Simulate status change" }));
-    expect(updateStatusMutate).toHaveBeenCalledWith({ id: "e1", status: "archived" });
+    expect(updateStatusMutate.mock.calls[0][0]).toEqual({ id: "e1", status: "archived" });
 
     await user.click(screen.getByRole("button", { name: "Simulate toggle read" }));
-    expect(toggleReadMutate).toHaveBeenCalledWith({ id: "e1", isRead: true });
+    expect(toggleReadMutate.mock.calls[0][0]).toEqual({ id: "e1", isRead: true });
   });
 });

@@ -40,6 +40,55 @@ export default function AdminEnquiries() {
   const [viewingId, setViewingId] = useState<string | null>(null);
   const viewing = (enquiries ?? []).find((enquiry) => enquiry.id === viewingId) ?? null;
 
+  // Which enquiry ids currently have a write in flight for each control —
+  // found in review (Greptile, PR #48): the optimistic cache update makes
+  // the list look instantly up to date, so nothing stopped a second click
+  // on the same row (Mark read, then Mark unread) before the first
+  // request settled; whichever of the two happened to reach the database
+  // last won, not whichever the admin clicked last. Both controls below
+  // (list row and the detail drawer) disable for a row while its own id
+  // is in one of these sets, so a second click can only start once the
+  // first write has actually finished.
+  const [pendingReadIds, setPendingReadIds] = useState<ReadonlySet<string>>(new Set());
+  const [pendingStatusIds, setPendingStatusIds] = useState<ReadonlySet<string>>(new Set());
+
+  function withPending(setPending: typeof setPendingReadIds, id: string, run: () => void) {
+    setPending((previous) => new Set(previous).add(id));
+    run();
+  }
+
+  function toggleReadFor(id: string, isRead: boolean) {
+    withPending(setPendingReadIds, id, () =>
+      toggleRead.mutate(
+        { id, isRead },
+        {
+          onSettled: () =>
+            setPendingReadIds((previous) => {
+              const next = new Set(previous);
+              next.delete(id);
+              return next;
+            }),
+        }
+      )
+    );
+  }
+
+  function updateStatusFor(id: string, status: string) {
+    withPending(setPendingStatusIds, id, () =>
+      updateStatus.mutate(
+        { id, status },
+        {
+          onSettled: () =>
+            setPendingStatusIds((previous) => {
+              const next = new Set(previous);
+              next.delete(id);
+              return next;
+            }),
+        }
+      )
+    );
+  }
+
   const unreadCount = (enquiries ?? []).filter((enquiry) => !enquiry.isRead).length;
 
   function exportCsv() {
@@ -123,7 +172,11 @@ export default function AdminEnquiries() {
                 )}
               </div>
               <div className="flex shrink-0 flex-col items-end gap-2">
-                <Select value={enquiry.status} onValueChange={(status) => updateStatus.mutate({ id: enquiry.id, status })}>
+                <Select
+                  value={enquiry.status}
+                  disabled={pendingStatusIds.has(enquiry.id)}
+                  onValueChange={(status) => updateStatusFor(enquiry.id, status)}
+                >
                   <SelectTrigger aria-label={`Status for ${enquiry.name}'s enquiry`} className="w-32">
                     <SelectValue />
                   </SelectTrigger>
@@ -142,7 +195,8 @@ export default function AdminEnquiries() {
                   type="button"
                   variant="pill-outline"
                   size="sm"
-                  onClick={() => toggleRead.mutate({ id: enquiry.id, isRead: !enquiry.isRead })}
+                  disabled={pendingReadIds.has(enquiry.id)}
+                  onClick={() => toggleReadFor(enquiry.id, !enquiry.isRead)}
                 >
                   {enquiry.isRead ? "Mark unread" : "Mark read"}
                 </Button>
@@ -156,8 +210,10 @@ export default function AdminEnquiries() {
         {viewing !== null && (
           <EnquiryDetail
             enquiry={viewing}
-            onStatusChange={(status) => updateStatus.mutate({ id: viewing.id, status })}
-            onToggleRead={() => toggleRead.mutate({ id: viewing.id, isRead: !viewing.isRead })}
+            statusPending={pendingStatusIds.has(viewing.id)}
+            readPending={pendingReadIds.has(viewing.id)}
+            onStatusChange={(status) => updateStatusFor(viewing.id, status)}
+            onToggleRead={() => toggleReadFor(viewing.id, !viewing.isRead)}
           />
         )}
       </AdminEditDrawer>

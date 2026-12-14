@@ -16,6 +16,12 @@ const STATUS_OPTIONS: { value: string; label: string }[] = [
 
 export interface EnquiryDetailProps {
   enquiry: AdminEnquiryRow;
+  /** True while this enquiry's own status/read write is in flight —
+   * disables the matching control so a second click can't start before
+   * the first settles (found in review, Greptile, PR #48: the list row's
+   * own identical controls have the same guard, for the same reason). */
+  statusPending: boolean;
+  readPending: boolean;
   onStatusChange: (status: string) => void;
   onToggleRead: () => void;
 }
@@ -28,7 +34,7 @@ export interface EnquiryDetailProps {
  * each their own immediate mutation, same controls as the list row's
  * own, just with room for the full message.
  */
-export function EnquiryDetail({ enquiry, onStatusChange, onToggleRead }: EnquiryDetailProps) {
+export function EnquiryDetail({ enquiry, statusPending, readPending, onStatusChange, onToggleRead }: EnquiryDetailProps) {
   const statusKnown = STATUS_OPTIONS.some((option) => option.value === enquiry.status);
 
   return (
@@ -60,7 +66,7 @@ export function EnquiryDetail({ enquiry, onStatusChange, onToggleRead }: Enquiry
       <div className="flex items-center justify-between gap-2 border-t border-border pt-4">
         <div className="space-y-1">
           <span className="text-sm font-medium">Status</span>
-          <Select value={enquiry.status} onValueChange={onStatusChange}>
+          <Select value={enquiry.status} disabled={statusPending} onValueChange={onStatusChange}>
             <SelectTrigger aria-label={`Status for ${enquiry.name}'s enquiry`}>
               <SelectValue />
             </SelectTrigger>
@@ -74,7 +80,7 @@ export function EnquiryDetail({ enquiry, onStatusChange, onToggleRead }: Enquiry
             </SelectContent>
           </Select>
         </div>
-        <Button type="button" variant="pill-outline" onClick={onToggleRead}>
+        <Button type="button" variant="pill-outline" disabled={readPending} onClick={onToggleRead}>
           {enquiry.isRead ? "Mark unread" : "Mark read"}
         </Button>
       </div>

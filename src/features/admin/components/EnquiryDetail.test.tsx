@@ -3,7 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 
 import type { AdminEnquiryRow } from "../lib/adminEnquiries";
-import { EnquiryDetail } from "./EnquiryDetail";
+import { EnquiryDetail, type EnquiryDetailProps } from "./EnquiryDetail";
 
 function enquiry(overrides: Partial<AdminEnquiryRow> = {}): AdminEnquiryRow {
   return {
@@ -21,9 +21,22 @@ function enquiry(overrides: Partial<AdminEnquiryRow> = {}): AdminEnquiryRow {
   };
 }
 
+function renderDetail(overrides: Partial<EnquiryDetailProps> = {}) {
+  return render(
+    <EnquiryDetail
+      enquiry={enquiry()}
+      statusPending={false}
+      readPending={false}
+      onStatusChange={vi.fn()}
+      onToggleRead={vi.fn()}
+      {...overrides}
+    />
+  );
+}
+
 describe("EnquiryDetail", () => {
   it("shows the full message, name and a mailto link for the email", () => {
-    render(<EnquiryDetail enquiry={enquiry()} onStatusChange={vi.fn()} onToggleRead={vi.fn()} />);
+    renderDetail();
 
     expect(screen.getByText("Jess Carter")).toBeInTheDocument();
     expect(screen.getByText("Is this still available in a size 32?")).toBeInTheDocument();
@@ -32,13 +45,21 @@ describe("EnquiryDetail", () => {
 
   it("shows a product link only when the enquiry has one", () => {
     const { rerender } = render(
-      <EnquiryDetail enquiry={enquiry({ productSlug: null })} onStatusChange={vi.fn()} onToggleRead={vi.fn()} />
+      <EnquiryDetail
+        enquiry={enquiry({ productSlug: null })}
+        statusPending={false}
+        readPending={false}
+        onStatusChange={vi.fn()}
+        onToggleRead={vi.fn()}
+      />
     );
     expect(screen.queryByRole("link", { name: /View product/ })).not.toBeInTheDocument();
 
     rerender(
       <EnquiryDetail
         enquiry={enquiry({ productSlug: "sample-belt", productName: "Sample Belt" })}
+        statusPending={false}
+        readPending={false}
         onStatusChange={vi.fn()}
         onToggleRead={vi.fn()}
       />
@@ -52,7 +73,7 @@ describe("EnquiryDetail", () => {
   it("shows 'Mark read' for an unread enquiry and calls onToggleRead when clicked", async () => {
     const onToggleRead = vi.fn();
     const user = userEvent.setup();
-    render(<EnquiryDetail enquiry={enquiry({ isRead: false })} onStatusChange={vi.fn()} onToggleRead={onToggleRead} />);
+    renderDetail({ enquiry: enquiry({ isRead: false }), onToggleRead });
 
     const button = screen.getByRole("button", { name: "Mark read" });
     await user.click(button);
@@ -60,12 +81,26 @@ describe("EnquiryDetail", () => {
   });
 
   it("shows 'Mark unread' for a read enquiry", () => {
-    render(<EnquiryDetail enquiry={enquiry({ isRead: true })} onStatusChange={vi.fn()} onToggleRead={vi.fn()} />);
+    renderDetail({ enquiry: enquiry({ isRead: true }) });
     expect(screen.getByRole("button", { name: "Mark unread" })).toBeInTheDocument();
   });
 
   it("offers the current status as an option even when it isn't one of the three curated ones", () => {
-    render(<EnquiryDetail enquiry={enquiry({ status: "legacy-value" })} onStatusChange={vi.fn()} onToggleRead={vi.fn()} />);
+    renderDetail({ enquiry: enquiry({ status: "legacy-value" }) });
     expect(screen.getByRole("combobox")).toHaveTextContent("legacy-value");
+  });
+
+  // Found in review (Greptile, PR #48): without this, a second click on
+  // the same control before the first write settled could let whichever
+  // request reached the database last win, not whichever the admin
+  // clicked last.
+  it("disables the read/unread button while readPending is true", () => {
+    renderDetail({ readPending: true });
+    expect(screen.getByRole("button", { name: "Mark read" })).toBeDisabled();
+  });
+
+  it("disables the status select while statusPending is true", () => {
+    renderDetail({ statusPending: true });
+    expect(screen.getByRole("combobox")).toBeDisabled();
   });
 });
