@@ -90,6 +90,15 @@ describe("EnquiryDetail", () => {
     expect(screen.getByRole("combobox")).toHaveTextContent("legacy-value");
   });
 
+  // Found in review (CodeRabbit, PR #48): `status` has no check
+  // constraint (0003), so an empty string is a value this column could
+  // hold, however it got there — Radix's own Select.Item throws for an
+  // empty-string value (reserved to mean "clear the selection"), which
+  // would crash this whole drawer rather than just show an odd status.
+  it("doesn't crash when the enquiry's status is an empty string", () => {
+    expect(() => renderDetail({ enquiry: enquiry({ status: "" }) })).not.toThrow();
+  });
+
   // Found in review (Greptile, PR #48): without this, a second click on
   // the same control before the first write settled could let whichever
   // request reached the database last win, not whichever the admin

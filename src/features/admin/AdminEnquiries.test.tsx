@@ -134,6 +134,15 @@ describe("AdminEnquiries", () => {
     expect(screen.getAllByRole("link")).toHaveLength(1);
   });
 
+  // Found in review (CodeRabbit, PR #48): `status` has no check
+  // constraint, so an empty string is a value this column could hold —
+  // Radix's own Select.Item throws for an empty-string value, which
+  // would crash the whole list rather than just show an odd status.
+  it("doesn't crash when an enquiry's status is an empty string", () => {
+    mockEnquiries([enquiry({ id: "e1", status: "" })]);
+    expect(() => render(<AdminEnquiries />)).not.toThrow();
+  });
+
   it("calls the read-toggle mutation from the list row", async () => {
     mockEnquiries([enquiry({ id: "e1", isRead: false })]);
     const user = userEvent.setup();

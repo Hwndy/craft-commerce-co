@@ -181,7 +181,13 @@ export default function AdminEnquiries() {
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
-                    {!STATUS_OPTIONS.some((option) => option.value === enquiry.status) && (
+                    {/* Not an empty status too — Radix's own Select.Item
+                        throws for an empty-string value (reserved for
+                        "clear the selection"), and `status` has no check
+                        constraint (0003), so it's a value this column
+                        could genuinely hold. Found in review (CodeRabbit,
+                        PR #48); same guard as EnquiryDetail's own fallback. */}
+                    {enquiry.status !== "" && !STATUS_OPTIONS.some((option) => option.value === enquiry.status) && (
                       <SelectItem value={enquiry.status}>{enquiry.status}</SelectItem>
                     )}
                     {STATUS_OPTIONS.map((option) => (

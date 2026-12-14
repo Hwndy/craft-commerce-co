@@ -71,7 +71,15 @@ export function EnquiryDetail({ enquiry, statusPending, readPending, onStatusCha
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
-              {!statusKnown && <SelectItem value={enquiry.status}>{enquiry.status}</SelectItem>}
+              {/* Not `enquiry.status === ""` too — Radix's own Select.Item
+                  throws for an empty-string value (it's reserved to mean
+                  "clear the selection"), and `status` has no check
+                  constraint (0003) so an empty string is a value this
+                  column could genuinely hold, however it got there.
+                  Found in review (CodeRabbit, PR #48). */}
+              {!statusKnown && enquiry.status !== "" && (
+                <SelectItem value={enquiry.status}>{enquiry.status}</SelectItem>
+              )}
               {STATUS_OPTIONS.map((option) => (
                 <SelectItem key={option.value} value={option.value}>
                   {option.label}
