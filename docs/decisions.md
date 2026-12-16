@@ -1063,6 +1063,8 @@ Fixed by switching both functions to `mutateAsync()` wrapped in `try/finally` �
 
 Consequences (update 3): `npm run typecheck`/`lint`/`test` (692/692)/`build` all pass.
 
+Deferred, not silently skipped: **`fetchAllEnquiries()`'s offset-based `.range()` paging can duplicate a row if a visitor submits a new enquiry in the exact window between two of its own page requests** (found in review, Greptile, PR #48) — a new row at the top of the newest-first order shifts every later row's offset position by one, so the row that was last on page 1 can reappear as the first row of page 2. Accepted rather than fixed: it needs ≥1,000 existing enquiries *and* a submission landing in that narrow multi-request window (normally well under a second), and the effect (one duplicated row, the unread count off by at most one) self-corrects on the next refetch rather than persisting anywhere. A proper fix means keyset/cursor pagination (filtering on the last fetched row's `created_at`+`id`) instead of offset `.range()` — a real rewrite of the paging logic, not proportionate to this PR for an edge case this narrow.
+
 ## Owner questions that block work
 
 List here with a date when asked and the answer when received.
