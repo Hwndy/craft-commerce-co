@@ -45,7 +45,7 @@
 - [x] Layout screen listing nodes per region with numeric overrides for x, y, width, height, rotation and layer, plus an "Auto layout" button that regenerates rings and spirals. A small read-only preview of the board. No drag-and-drop editor (out of scope, D-13). (docs/decisions.md D-96 — no real node type reads these columns live today; tooling built and working regardless, per owner's "go ahead")
 
 ### T9. Enquiries (FR-7.5)
-- [ ] Inbox with unread count, read/unread toggle, status, product link, CSV export.
+- [x] Inbox with unread count, read/unread toggle, status, product link, CSV export.
 
 ### T10. Publish flow
 - [ ] A "Publish changes" action (or automatic on save) fires a Supabase Database Webhook to the Vercel deploy hook so the prerendered regions rebuild; show the owner a "Site updating" indicator and the last published time. Document the webhook setup and secret handling in `docs/admin-setup.md`.

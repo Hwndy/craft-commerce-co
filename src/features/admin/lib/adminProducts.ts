@@ -108,7 +108,14 @@ async function insertProductWithUniqueSlug(
       p_slug: slugCandidate(baseSlug, attempt),
       p_name: input.name,
       p_price_amount: input.priceAmount,
-      p_description: input.description,
+      // `as string`: Postgres function parameters carry no nullability of
+      // their own (unlike table columns) — `create_product_with_node`'s
+      // `p_description text` genuinely accepts and stores null exactly
+      // like `products.description` does, but `supabase gen types` has no
+      // way to know that from `pg_proc` alone, so it generates a plain
+      // `string` Args type here regardless. The cast is a type-only
+      // correction, not a behaviour change.
+      p_description: input.description as string,
       p_bullets: input.bullets,
       p_status: input.status,
       p_zone: input.zone,
@@ -133,14 +140,17 @@ async function updateProductWithUniqueSlug(input: UpdateProductInput, baseSlug: 
       p_slug: slugCandidate(baseSlug, attempt),
       p_name: input.name,
       p_price_amount: input.priceAmount,
-      p_description: input.description,
+      // Same reasoning as create_product_with_node's own call above: these
+      // three genuinely nullable columns get a plain, non-null Args type
+      // from the generator regardless.
+      p_description: input.description as string,
       p_bullets: input.bullets,
       p_status: input.status,
       p_zone: input.zone,
       p_on_sale: input.onSale,
       p_published: input.published,
-      p_poster_media_id: input.posterMediaId,
-      p_video_media_id: input.videoMediaId,
+      p_poster_media_id: input.posterMediaId as string,
+      p_video_media_id: input.videoMediaId as string,
       p_region: regionForZone(input.zone),
     });
     if (!error) return data;
