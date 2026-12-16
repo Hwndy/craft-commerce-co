@@ -1057,6 +1057,12 @@ Deferred, not silently skipped (CodeRabbit's own "Minor" severity, which this PR
 
 Consequences (update 2): `npm run typecheck`/`lint`/`test` (691/691)/`build` all pass.
 
+**Update 3, same PR (found in review, CodeRabbit, PR #48, following up on Greptile's own race-condition fix above): the pending-set fix itself had a real bug.** `toggleReadFor`/`updateStatusFor` called `.mutate(variables, { onSettled })` — TanStack Query v5 stores a mutation's *per-call* options on the single observer each `useMutation()` hook instance shares across every call, so firing a second row's write before the first settled overwrote the first call's own `onSettled` before it ever got to run. The first row's control then stayed disabled permanently (until a full page remount), the opposite failure from the one this fix was added for. CodeRabbit confirmed this independently by checking TanStack Query's own v5 docs on consecutive mutations, not just asserting it.
+
+Fixed by switching both functions to `mutateAsync()` wrapped in `try/finally` — each call's own returned promise is genuinely scoped to that call, unaffected by what else fires on the same hook instance in the meantime. Added a regression test with two rows' writes overlapping (one never-resolving, one resolving immediately) proving the first row's control clears independently once its own write actually settles, regardless of the second row's outcome.
+
+Consequences (update 3): `npm run typecheck`/`lint`/`test` (692/692)/`build` all pass.
+
 ## Owner questions that block work
 
 List here with a date when asked and the answer when received.

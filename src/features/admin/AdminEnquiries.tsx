@@ -52,41 +52,51 @@ export default function AdminEnquiries() {
   const [pendingReadIds, setPendingReadIds] = useState<ReadonlySet<string>>(new Set());
   const [pendingStatusIds, setPendingStatusIds] = useState<ReadonlySet<string>>(new Set());
 
-  function withPending(setPending: typeof setPendingReadIds, id: string, run: () => void) {
+  function addPending(setPending: typeof setPendingReadIds, id: string) {
     setPending((previous) => new Set(previous).add(id));
-    run();
   }
 
-  function toggleReadFor(id: string, isRead: boolean) {
-    withPending(setPendingReadIds, id, () =>
-      toggleRead.mutate(
-        { id, isRead },
-        {
-          onSettled: () =>
-            setPendingReadIds((previous) => {
-              const next = new Set(previous);
-              next.delete(id);
-              return next;
-            }),
-        }
-      )
-    );
+  function removePending(setPending: typeof setPendingReadIds, id: string) {
+    setPending((previous) => {
+      const next = new Set(previous);
+      next.delete(id);
+      return next;
+    });
   }
 
-  function updateStatusFor(id: string, status: string) {
-    withPending(setPendingStatusIds, id, () =>
-      updateStatus.mutate(
-        { id, status },
-        {
-          onSettled: () =>
-            setPendingStatusIds((previous) => {
-              const next = new Set(previous);
-              next.delete(id);
-              return next;
-            }),
-        }
-      )
-    );
+  // mutateAsync(), not mutate() with a per-call onSettled — found in
+  // review (Greptile, PR #48): TanStack Query's mutate() stores per-call
+  // options on the single shared mutation observer, so calling it again
+  // for a *different* row before the first settles overwrites that
+  // first call's own onSettled, which then never fires — the first
+  // row's control stayed disabled forever (until a full page remount),
+  // the opposite problem from the one this pending-set was added to fix.
+  // mutateAsync()'s own returned promise is scoped to that one call, so
+  // this try/finally always runs for the right id regardless of what
+  // else is in flight on the same hook instance. The catch exists only
+  // so the already-handled rejection (useOptimisticMutation's own
+  // onError already showed a toast and rolled back) doesn't also surface
+  // as an unhandled promise rejection.
+  async function toggleReadFor(id: string, isRead: boolean) {
+    addPending(setPendingReadIds, id);
+    try {
+      await toggleRead.mutateAsync({ id, isRead });
+    } catch {
+      // handled above
+    } finally {
+      removePending(setPendingReadIds, id);
+    }
+  }
+
+  async function updateStatusFor(id: string, status: string) {
+    addPending(setPendingStatusIds, id);
+    try {
+      await updateStatus.mutateAsync({ id, status });
+    } catch {
+      // handled above
+    } finally {
+      removePending(setPendingStatusIds, id);
+    }
   }
 
   const unreadCount = (enquiries ?? []).filter((enquiry) => !enquiry.isRead).length;

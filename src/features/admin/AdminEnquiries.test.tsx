@@ -1,13 +1,20 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type { AdminEnquiryRow } from "./lib/adminEnquiries";
 
+// mutateAsync, not mutate — AdminEnquiries.tsx calls mutateAsync()
+// specifically (found in review, Greptile, PR #48: mutate()'s per-call
+// onSettled gets silently overwritten by a second row's own call before
+// the first settles). Each resolves immediately by default so a test
+// that doesn't care about the pending window isn't left hanging; tests
+// that do (the "stays disabled" ones below) override this per-call with
+// a promise that never resolves during the test.
 const { useAdminEnquiries, updateStatusMutate, toggleReadMutate, downloadCsv } = vi.hoisted(() => ({
   useAdminEnquiries: vi.fn(),
-  updateStatusMutate: vi.fn(),
-  toggleReadMutate: vi.fn(),
+  updateStatusMutate: vi.fn(() => Promise.resolve()),
+  toggleReadMutate: vi.fn(() => Promise.resolve()),
   downloadCsv: vi.fn(),
 }));
 vi.mock("./lib/adminEnquiries", async () => {
@@ -15,8 +22,8 @@ vi.mock("./lib/adminEnquiries", async () => {
   return {
     ...actual,
     useAdminEnquiries,
-    useUpdateEnquiryStatus: () => ({ mutate: updateStatusMutate }),
-    useToggleEnquiryRead: () => ({ mutate: toggleReadMutate }),
+    useUpdateEnquiryStatus: () => ({ mutateAsync: updateStatusMutate }),
+    useToggleEnquiryRead: () => ({ mutateAsync: toggleReadMutate }),
     downloadCsv,
   };
 });
@@ -149,16 +156,18 @@ describe("AdminEnquiries", () => {
     render(<AdminEnquiries />);
 
     await user.click(screen.getByRole("button", { name: "Mark read" }));
-    expect(toggleReadMutate.mock.calls[0][0]).toEqual({ id: "e1", isRead: true });
+    expect(toggleReadMutate).toHaveBeenCalledWith({ id: "e1", isRead: true });
   });
 
   // Found in review (Greptile, PR #48): with no guard, a second click on
   // the same row before the first write settled could let whichever
   // request reached the database last win, not whichever the admin
-  // clicked last. The mock mutate() below never calls its own onSettled
-  // callback, so this also proves the button stays disabled until the
-  // real write actually finishes, not just for one tick.
+  // clicked last. A never-resolving mutateAsync() here keeps the write
+  // "in flight" for the whole test, so this also proves the button
+  // stays disabled until the real write actually finishes, not just for
+  // one tick.
   it("disables the read-toggle button for a row as soon as it's clicked, until the write settles", async () => {
+    toggleReadMutate.mockImplementationOnce(() => new Promise(() => {}));
     mockEnquiries([enquiry({ id: "e1", isRead: false })]);
     const user = userEvent.setup();
     render(<AdminEnquiries />);
@@ -170,6 +179,7 @@ describe("AdminEnquiries", () => {
   });
 
   it("disables the status select for a row as soon as it's changed, until the write settles", async () => {
+    updateStatusMutate.mockImplementationOnce(() => new Promise(() => {}));
     mockEnquiries([enquiry({ id: "e1", status: "new" })]);
     const user = userEvent.setup();
     render(<AdminEnquiries />);
@@ -179,6 +189,37 @@ describe("AdminEnquiries", () => {
     await user.click(select);
     await user.click(await screen.findByRole("option", { name: "Actioned" }));
     expect(select).toBeDisabled();
+  });
+
+  // Found in review (CodeRabbit, PR #48, following up on Greptile's own
+  // finding above): TanStack Query's mutate() stores per-call options on
+  // the single shared mutation observer, so a second row's call before
+  // the first settles overwrites the first call's own onSettled, which
+  // then never fires — that row's control stayed disabled forever.
+  // mutateAsync()'s own per-call promise doesn't have this problem.
+  it("doesn't leave one row's control stuck disabled when a different row's write overlaps it", async () => {
+    let resolveFirst!: () => void;
+    toggleReadMutate.mockImplementationOnce(() => new Promise<void>((resolve) => (resolveFirst = resolve)));
+    mockEnquiries([
+      enquiry({ id: "e1", name: "First Row", isRead: false }),
+      enquiry({ id: "e2", name: "Second Row", isRead: false }),
+    ]);
+    const user = userEvent.setup();
+    render(<AdminEnquiries />);
+
+    const [firstButton, secondButton] = screen.getAllByRole("button", { name: "Mark read" });
+    await user.click(firstButton);
+    expect(firstButton).toBeDisabled();
+
+    // The second row's own write resolves immediately (the mock's
+    // default), well before the first row's never-yet-resolved one.
+    await user.click(secondButton);
+    expect(secondButton).not.toBeDisabled();
+
+    // The first row's own write finally settles — its control must
+    // clear independently of whatever happened to the second row's.
+    resolveFirst();
+    await waitFor(() => expect(firstButton).not.toBeDisabled());
   });
 
   it("disables the Export CSV button when there's nothing to export", () => {
@@ -218,9 +259,9 @@ describe("AdminEnquiries", () => {
 
     await user.click(screen.getByRole("button", { name: /^Jess Carter/ }));
     await user.click(screen.getByRole("button", { name: "Simulate status change" }));
-    expect(updateStatusMutate.mock.calls[0][0]).toEqual({ id: "e1", status: "archived" });
+    expect(updateStatusMutate).toHaveBeenCalledWith({ id: "e1", status: "archived" });
 
     await user.click(screen.getByRole("button", { name: "Simulate toggle read" }));
-    expect(toggleReadMutate.mock.calls[0][0]).toEqual({ id: "e1", isRead: true });
+    expect(toggleReadMutate).toHaveBeenCalledWith({ id: "e1", isRead: true });
   });
 });
