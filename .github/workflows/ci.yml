@@ -64,9 +64,16 @@ jobs:
       # meaningful, so the build below targets a local Supabase stack
       # seeded with a short synthetic test film — never the real staging
       # project (docs/decisions.md D-25/D-26).
+      # Pinned, not `latest`: resolving `latest` makes setup-cli call the
+      # GitHub releases API, which hit a rate limit on PR #48's run for
+      # 3cb7d69 ("Failed to resolve latest Supabase CLI release: rate limit
+      # exceeded") and failed the whole job before any test ran. A pinned
+      # version downloads the release asset directly. 3.6.0 is the release
+      # every green run since 10 Dec already used. Bump it deliberately
+      # when a newer CLI is wanted.
       - uses: supabase/setup-cli@v1
         with:
-          version: latest
+          version: 3.6.0
 
       # Investigated as part of the recurring canvas-gestures.spec.ts/about-
       # contact.spec.ts/product-overlay.spec.ts e2e flakiness (D-49): the
