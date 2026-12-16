@@ -68,6 +68,7 @@ describe("FilmStage", () => {
       isPrimed: false,
       isRevealed: false,
       isAutomaticReveal: false,
+      startAtChoice: false,
       fallback: "play-button",
     });
     useGateStore.setState({
@@ -393,6 +394,49 @@ describe("FilmStage", () => {
       });
 
       expect(pause).toHaveBeenCalled();
+    });
+  });
+
+  // D-10x: a returning visitor's click-through from the landing seal
+  // (LandingVideo.tsx's revealAtChoice()) must land straight on the
+  // Replay/Continue screen, not rewatch the film from the start.
+  describe("returning-visitor choice (startAtChoice)", () => {
+    it("jumps straight to Replay/Continue without starting playback", () => {
+      const play = vi.spyOn(HTMLMediaElement.prototype, "play").mockResolvedValue(undefined);
+      useGateStore.setState({ version: 1, isUnlocked: true });
+      const { getByRole } = render(<FilmStage />);
+
+      act(() => {
+        useFilmControllerStore.getState().revealAtChoice();
+      });
+
+      expect(getByRole("button", { name: "Replay" })).toBeVisible();
+      expect(getByRole("button", { name: "Continue" })).toBeVisible();
+      expect(play).not.toHaveBeenCalled();
+    });
+
+    it("clears startAtChoice once consumed, so a later ordinary reveal isn't also treated as a choice reveal", () => {
+      useGateStore.setState({ version: 1, isUnlocked: true });
+      render(<FilmStage />);
+
+      act(() => {
+        useFilmControllerStore.getState().revealAtChoice();
+      });
+
+      expect(useFilmControllerStore.getState().startAtChoice).toBe(false);
+    });
+
+    it("still starts playback as normal when startAtChoice was never set (regression guard)", () => {
+      const play = vi.spyOn(HTMLMediaElement.prototype, "play").mockResolvedValue(undefined);
+      mockFilmData.current = { ...film, media: { ...film.media, hlsMaster: "film/master.m3u8" } };
+      useGateStore.setState({ version: 1, isUnlocked: false });
+
+      render(<FilmStage />);
+      act(() => {
+        useFilmControllerStore.getState().reveal();
+      });
+
+      expect(play).toHaveBeenCalled();
     });
   });
 

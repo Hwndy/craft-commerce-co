@@ -1,5 +1,4 @@
 import { useEffect, useRef, useState } from "react";
-import { Link } from "react-router-dom";
 
 import { IconButton } from "@/components/brand/IconButton";
 import { Button } from "@/components/ui/button";
@@ -97,7 +96,21 @@ function computeMinimapGeometry(allViewpoints: Viewpoint[]): MinimapGeometry | n
  * threshold in useRegionEntry.ts, but this display only needs to be
  * roughly current, not exact).
  */
-export function CanvasChrome() {
+interface CanvasChromeProps {
+  /**
+   * Called when the seal in the top bar is clicked. Client feedback
+   * reversed the seal's earlier behaviour (it used to link to `/`, the
+   * landing page): it now plays the film instead, from anywhere, regardless
+   * of lock status. Optional and a no-op when omitted (DevCanvas.tsx's dev
+   * harness has no film to wire up) — src/canvas must never import from
+   * src/features (see this folder's own CLAUDE.md), so the feature calls in
+   * via this prop rather than CanvasChrome reaching for the film store
+   * itself.
+   */
+  onWatchFilm?: () => void;
+}
+
+export function CanvasChrome({ onWatchFilm }: CanvasChromeProps) {
   const [camera, setCamera] = useState(() => useCameraStore.getState().camera);
   const [viewport, setViewport] = useState(() => useCameraStore.getState().viewport);
   const mode = useGuidedModeStore((s) => s.mode);
@@ -201,18 +214,18 @@ export function CanvasChrome() {
         className="pointer-events-auto absolute inset-x-0 top-0 flex items-center justify-between gap-2 bg-gradient-to-b from-shop-cream/90 via-shop-cream/60 to-transparent p-2.5 backdrop-blur-md"
       >
         <div className="flex items-center gap-2">
-          {/* Client feedback: the seal redirects to the landing page;
-              grayscale recolours it black/white as a CSS filter rather
-              than a new asset, since no black-and-white source image
-              exists to swap in. Scoped to just the seal, not the whole
-              breadcrumb, per the client's own literal wording. */}
-          <Link to="/" aria-label="Go to the landing page">
+          {/* Client feedback: the seal now plays the film (it used to link
+              to the landing page) — grayscale recolours it black/white as a
+              CSS filter rather than a new asset, since no black-and-white
+              source image exists to swap in. Scoped to just the seal, not
+              the whole breadcrumb, per the client's own literal wording. */}
+          <button type="button" onClick={onWatchFilm} aria-label="Watch the film">
             <img
               src="/videos/all_life_poster.jpg"
               alt=""
               className="h-6 w-6 rounded-full border border-shop-accent-pink/50 object-cover grayscale"
             />
-          </Link>
+          </button>
           <span className="font-heading text-xs font-bold uppercase tracking-wider">ALL LIFE WORKS</span>
           <span className="hidden text-xs text-shop-ink/70 sm:inline">You are at</span>
           {/* shop-peg (#8C5A66), not shop-accent-pink: the only other

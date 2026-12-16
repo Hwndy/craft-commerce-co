@@ -54,10 +54,13 @@ export function FilmStage() {
   const location = useLocation();
   const stageRef = useRef<HTMLDivElement>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
+  // See the startAtChoice effect below for why this needs to be a ref.
+  const skippedStartRef = useRef(false);
   const registerVideoElement = useFilmControllerStore((s) => s.registerVideoElement);
   const videoElement = useFilmControllerStore((s) => s.videoElement);
   const isRevealed = useFilmControllerStore((s) => s.isRevealed);
   const isAutomaticReveal = useFilmControllerStore((s) => s.isAutomaticReveal);
+  const startAtChoice = useFilmControllerStore((s) => s.startAtChoice);
   const isPrimed = useFilmControllerStore((s) => s.isPrimed);
   const fallback = useFilmControllerStore((s) => s.fallback);
   const start = useFilmControllerStore((s) => s.start);
@@ -191,11 +194,35 @@ export function FilmStage() {
   // Direct /gallery visits (isRevealed without having gone through the
   // entry sequence's prime()) still need a start attempt — it just won't
   // have gesture credit, so it reliably lands on the play-button fallback.
+  //
+  // A returning visitor's click-through (D-10x, startAtChoice) skips this:
+  // they've already watched the film once, so this reveal jumps straight
+  // to the Replay/Continue screen below (isRevealed && hasEnded &&
+  // isUnlocked) instead of starting playback. skippedStartRef — not the
+  // startAtChoice flag itself — is what this effect actually keys its
+  // "already decided" branch on: startAtChoice is a one-shot signal that
+  // this effect clears immediately (so a *later*, ordinary reveal, e.g.
+  // the nav logo or Gallery's "watch again" card, isn't accidentally
+  // treated as a choice reveal too), and a plain boolean read of a flag
+  // that clears itself would make this effect re-fire and call start()
+  // on the very next render, once the flag flips back to false, with
+  // isRevealed still true and nothing else in the dependency list having
+  // changed. The ref persists the decision for this reveal's whole
+  // lifetime and is only reset when isRevealed next goes false.
   useEffect(() => {
-    if (isRevealed && masterUrl) {
-      void start();
+    if (!isRevealed) {
+      skippedStartRef.current = false;
+      return;
     }
-  }, [isRevealed, masterUrl, start]);
+    if (startAtChoice) {
+      skippedStartRef.current = true;
+      setHasEnded(true);
+      useFilmControllerStore.setState({ startAtChoice: false });
+      return;
+    }
+    if (skippedStartRef.current) return;
+    if (masterUrl) void start();
+  }, [isRevealed, startAtChoice, masterUrl, start]);
 
   // Fullscreen API on desktop/Android; on iPhone, where
   // document.fullscreenEnabled is false, requestFullscreen() (fullscreen.ts)

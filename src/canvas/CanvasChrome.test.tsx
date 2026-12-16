@@ -8,10 +8,10 @@ import { useGuidedModeStore } from "./useGuidedModeStore";
 import { clearViewpointsCache, setViewpointsCache } from "./viewpoints";
 
 // CanvasChrome's "List view" link needs a Router context.
-function renderChrome() {
+function renderChrome(props: Parameters<typeof CanvasChrome>[0] = {}) {
   return render(
     <MemoryRouter>
-      <CanvasChrome />
+      <CanvasChrome {...props} />
     </MemoryRouter>
   );
 }
@@ -51,6 +51,25 @@ describe("CanvasChrome", () => {
     await waitFor(() =>
       expect(screen.getByText("Landing", { selector: "[data-current-region-label]" })).toBeInTheDocument()
     );
+  });
+
+  // Client feedback: the seal now plays the film (it used to link to the
+  // landing page) — src/canvas must never import from src/features (this
+  // folder's own CLAUDE.md), so Gallery.tsx wires this up via a prop rather
+  // than CanvasChrome reaching for the film store itself.
+  it("calls onWatchFilm when the seal is clicked", () => {
+    const onWatchFilm = vi.fn();
+    renderChrome({ onWatchFilm });
+
+    fireEvent.click(screen.getByRole("button", { name: "Watch the film" }));
+
+    expect(onWatchFilm).toHaveBeenCalledTimes(1);
+  });
+
+  it("does not throw when the seal is clicked with no onWatchFilm handler (e.g. DevCanvas.tsx's dev harness)", () => {
+    renderChrome();
+
+    expect(() => fireEvent.click(screen.getByRole("button", { name: "Watch the film" }))).not.toThrow();
   });
 
   it("Home flies the camera to the landing viewpoint, centred (docs/decisions.md D-81)", async () => {

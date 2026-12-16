@@ -14,6 +14,7 @@ beforeEach(() => {
     isPrimed: false,
     isRevealed: false,
     isAutomaticReveal: false,
+    startAtChoice: false,
     fallback: "autoplay",
   });
 });
@@ -165,6 +166,18 @@ describe("reveal / hide / reset", () => {
     useFilmControllerStore.getState().revealAutomatically();
     useFilmControllerStore.getState().hide();
     expect(useFilmControllerStore.getState()).toMatchObject({ isRevealed: false, isAutomaticReveal: false });
+  });
+
+  // A returning visitor's click-through from the landing seal: explicit
+  // (never auto-dismissed) and flagged for FilmStage to skip straight to
+  // the Replay/Continue screen instead of starting playback.
+  it("revealAtChoice() is explicit and sets startAtChoice", () => {
+    useFilmControllerStore.getState().revealAtChoice();
+    expect(useFilmControllerStore.getState()).toMatchObject({
+      isRevealed: true,
+      isAutomaticReveal: false,
+      startAtChoice: true,
+    });
   });
 
   it("resets priming state without touching the registered element or isRevealed", () => {

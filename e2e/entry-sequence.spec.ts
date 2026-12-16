@@ -31,20 +31,19 @@ test.describe("entry sequence", () => {
   // already-unlocked visitor onto the board mid-click-through instead of
   // the film they'd just clicked through the whole entry sequence to
   // watch. Fixed by making the click-through path always play the film
-  // regardless of unlock state, confirmed by this test's own earlier
-  // version (click through, film must play).
+  // regardless of unlock state.
   // (2) Owner-reported: that fix went too far the other way — a device
   // that had already watched the film still replayed it on *every* fresh
-  // "/" load, because nothing on the landing page itself ever consulted
-  // the persisted unlock flag before showing the seal at all; only a
-  // direct /gallery deep link ever skipped it. Fixed by redirecting
-  // straight to /gallery from "/" itself, before any click, once the gate
-  // resolves already-unlocked (LandingVideo.tsx) — the same thing a
-  // direct /gallery deep link already does, now also from "/". This
-  // replaces the previous version of this test, which asserted the
-  // opposite (click through still plays the film) — that's no longer the
-  // product's intent for an already-unlocked device.
-  test("an already-unlocked device skips the whole entry sequence on a fresh '/' load", async ({
+  // "/" load. Fixed (D-97) by redirecting straight to /gallery from "/"
+  // itself, automatically, before any click, once the gate resolves
+  // already-unlocked.
+  // (3) Client feedback reversed (2)'s *automatic* part, but not the
+  // underlying skip: the landing seal must still show on a fresh "/" load
+  // even for a returning visitor — only clicking through should skip
+  // rewatching the whole film, landing on a Replay/Continue choice instead
+  // of the board directly. This replaces the previous version of this
+  // test, which asserted an automatic redirect with no click at all.
+  test("an already-unlocked device still sees the seal on '/', but clicking through skips straight to Replay/Continue", async ({
     page,
     browserName,
   }) => {
@@ -81,18 +80,22 @@ test.describe("entry sequence", () => {
       )
       .toBe(true);
 
-    // Now the real scenario: a fresh visit starting from the landing
-    // page, on this now-already-unlocked device — no click at all.
+    // A fresh visit starting from the landing page, on this now-already-
+    // unlocked device, must still show the seal — no automatic redirect.
     await page.goto("/");
-    await expect(page).toHaveURL(/\/gallery$/, { timeout: 5000 });
+    await expect(page.getByRole("button", { name: "Enter ALL LIFE" })).toBeVisible();
 
-    // Not just skipped quickly — the film must never have been shown at
-    // all. Asserting the stage's own real computed opacity directly
-    // (rather than toBeVisible(), which doesn't check it) is what
-    // actually proves this: FilmStage.tsx's hidden state (opacity: 0,
-    // zIndex: -1, not display: none) still has a real, non-empty box.
-    await expect(page.getByTestId("film-stage")).toHaveCSS("opacity", "0");
-    await expect(page.getByRole("button", { name: "Enter ALL LIFE" })).not.toBeVisible();
+    // Clicking through skips rewatching the film: straight to /gallery,
+    // landing on the Replay/Continue choice rather than the board itself.
+    await page.getByRole("button", { name: "Enter ALL LIFE" }).click();
+    await expect(page).toHaveURL(/\/gallery$/, { timeout: 5000 });
+    await expect(page.getByRole("button", { name: "Replay" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Continue" })).toBeVisible();
+
+    // The film itself must never have started playing for this reveal.
+    const video = page.locator("video").last();
+    await expect(video).toBeVisible();
+    await expect(video.evaluate((el: HTMLVideoElement) => el.paused)).resolves.toBe(true);
   });
 
   test("Skip jumps straight to /gallery without waiting out the full sequence", async ({ page }) => {

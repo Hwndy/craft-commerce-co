@@ -21,6 +21,14 @@ interface FilmControllerState {
    * couldn't tell the two apart).
    */
   isAutomaticReveal: boolean;
+  /**
+   * True only for the one reveal that follows a returning (already-unlocked)
+   * visitor clicking through the landing seal (D-10x). FilmStage (T6) checks
+   * this once, on that reveal, to jump straight to the Replay/Continue
+   * screen instead of starting playback — then clears it immediately, so it
+   * never affects a later reveal (nav logo, Gallery's "watch again" card).
+   */
+  startAtChoice: boolean;
   fallback: AutoplayFallback;
 
   registerVideoElement: (el: HTMLVideoElement | null) => void;
@@ -45,6 +53,8 @@ interface FilmControllerState {
   reveal: () => void;
   /** Gallery.tsx's own unconditional mount-time reveal — see isAutomaticReveal. */
   revealAutomatically: () => void;
+  /** A returning visitor's click-through from the landing seal — see startAtChoice. */
+  revealAtChoice: () => void;
   hide: () => void;
   reset: () => void;
 }
@@ -54,6 +64,7 @@ export const useFilmControllerStore = create<FilmControllerState>((set, get) => 
   isPrimed: false,
   isRevealed: false,
   isAutomaticReveal: false,
+  startAtChoice: false,
   fallback: "autoplay",
 
   registerVideoElement: (el) => set({ videoElement: el }),
@@ -109,6 +120,7 @@ export const useFilmControllerStore = create<FilmControllerState>((set, get) => 
 
   reveal: () => set({ isRevealed: true, isAutomaticReveal: false }),
   revealAutomatically: () => set({ isRevealed: true, isAutomaticReveal: true }),
+  revealAtChoice: () => set({ isRevealed: true, isAutomaticReveal: false, startAtChoice: true }),
   hide: () => set({ isRevealed: false, isAutomaticReveal: false }),
   reset: () => set({ isPrimed: false, fallback: "autoplay" }),
 }));

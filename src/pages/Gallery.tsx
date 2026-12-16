@@ -306,7 +306,7 @@ export default function Gallery() {
        */}
       {!isFilmRevealed && (
         <>
-          <CanvasChrome />
+          <CanvasChrome onWatchFilm={() => useFilmControllerStore.getState().reveal()} />
           <CollageChrome />
           <ShopChrome />
         </>
