@@ -228,6 +228,21 @@ describe("AdminEnquiries", () => {
     expect(screen.getByRole("button", { name: "Export CSV" })).toBeDisabled();
   });
 
+  // Found in review (CodeRabbit, PR #48): the exported file is a
+  // point-in-time snapshot the owner can keep or share, not the live
+  // inbox — it must not capture an optimistic value a still-in-flight
+  // write might yet roll back.
+  it("disables the Export CSV button while a row's write is still in flight", async () => {
+    toggleReadMutate.mockImplementationOnce(() => new Promise(() => {}));
+    mockEnquiries([enquiry({ id: "e1", isRead: false })]);
+    const user = userEvent.setup();
+    render(<AdminEnquiries />);
+
+    expect(screen.getByRole("button", { name: "Export CSV" })).not.toBeDisabled();
+    await user.click(screen.getByRole("button", { name: "Mark read" }));
+    expect(screen.getByRole("button", { name: "Export CSV" })).toBeDisabled();
+  });
+
   it("calls downloadCsv with the exported content when Export CSV is clicked", async () => {
     mockEnquiries([enquiry({ name: "Jess Carter" })]);
     const user = userEvent.setup();

@@ -116,7 +116,14 @@ export default function AdminEnquiries() {
           type="button"
           variant="pill-outline"
           onClick={exportCsv}
-          disabled={!enquiries || enquiries.length === 0}
+          // Also disabled while any row has a write in flight (found in
+          // review, CodeRabbit, PR #48): the exported file is a point-in-
+          // time snapshot the owner can keep or share, not the live
+          // inbox — it must not capture an optimistic value that the
+          // write behind it might still roll back. The cache rollback and
+          // refetch repair the inbox itself, but not a CSV already handed
+          // to the owner.
+          disabled={!enquiries || enquiries.length === 0 || pendingReadIds.size > 0 || pendingStatusIds.size > 0}
         >
           Export CSV
         </Button>

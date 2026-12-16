@@ -17,10 +17,28 @@ function makeRangeChain(pages: Array<{ data: unknown[] | null; error: unknown }>
   return chain;
 }
 
+// Same approach for updateEnquiryStatus/toggleEnquiryRead's own
+// update().eq().select() chain — a separate, shorter chain shape than
+// makeRangeChain's select().order().range() above.
+function makeUpdateChain(result: { data: unknown[] | null; error: unknown }) {
+  const chain = {
+    update: vi.fn(() => chain),
+    eq: vi.fn(() => chain),
+    select: vi.fn(() => Promise.resolve(result)),
+  };
+  return chain;
+}
+
 const { fromMock } = vi.hoisted(() => ({ fromMock: vi.fn() }));
 vi.mock("@/lib/supabase", () => ({ supabase: { from: fromMock } }));
 
-import { enquiriesToCsv, fetchAllEnquiries, type AdminEnquiryRow } from "./adminEnquiries";
+import {
+  enquiriesToCsv,
+  fetchAllEnquiries,
+  toggleEnquiryRead,
+  updateEnquiryStatus,
+  type AdminEnquiryRow,
+} from "./adminEnquiries";
 
 function rawEnquiry(id: string, overrides: Record<string, unknown> = {}) {
   return {
@@ -164,5 +182,38 @@ describe("fetchAllEnquiries", () => {
   it("throws when a page's own query fails, rather than returning a partial result silently", async () => {
     fromMock.mockReturnValue(makeRangeChain([{ data: null, error: new Error("network blip") }]));
     await expect(fetchAllEnquiries()).rejects.toThrow("network blip");
+  });
+});
+
+// Found in review (CodeRabbit, PR #48): PostgREST returns 200 with no
+// error for an UPDATE an RLS policy matches zero rows for — `.update()`
+// alone can't distinguish that from a genuine one-row success, so these
+// must check the row `.select()`ed back, not just `error`.
+describe("updateEnquiryStatus", () => {
+  it("resolves when the update actually matched a row", async () => {
+    fromMock.mockReturnValue(makeUpdateChain({ data: [{ id: "e1" }], error: null }));
+    await expect(updateEnquiryStatus({ id: "e1", status: "actioned" })).resolves.toBeUndefined();
+  });
+
+  it("throws when the update matched no row, rather than silently reporting success", async () => {
+    fromMock.mockReturnValue(makeUpdateChain({ data: [], error: null }));
+    await expect(updateEnquiryStatus({ id: "e1", status: "actioned" })).rejects.toThrow();
+  });
+
+  it("throws the query's own error when there is one", async () => {
+    fromMock.mockReturnValue(makeUpdateChain({ data: null, error: new Error("network blip") }));
+    await expect(updateEnquiryStatus({ id: "e1", status: "actioned" })).rejects.toThrow("network blip");
+  });
+});
+
+describe("toggleEnquiryRead", () => {
+  it("resolves when the update actually matched a row", async () => {
+    fromMock.mockReturnValue(makeUpdateChain({ data: [{ id: "e1" }], error: null }));
+    await expect(toggleEnquiryRead({ id: "e1", isRead: true })).resolves.toBeUndefined();
+  });
+
+  it("throws when the update matched no row, rather than silently reporting success", async () => {
+    fromMock.mockReturnValue(makeUpdateChain({ data: [], error: null }));
+    await expect(toggleEnquiryRead({ id: "e1", isRead: true })).rejects.toThrow();
   });
 });

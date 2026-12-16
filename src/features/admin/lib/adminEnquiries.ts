@@ -94,6 +94,25 @@ export interface UpdateEnquiryStatusVariables {
   status: string;
 }
 
+// PostgREST returns 200 with no error for an UPDATE whose RLS policy
+// matches zero rows (e.g. the admin's session no longer passes it by the
+// time this request lands) — `.update()` alone can't tell that apart from
+// a genuine one-row success. Found in review (CodeRabbit, PR #48):
+// without `.select()`, both mutations below would silently report success
+// (no error, no rollback, no toast) for a write that changed nothing.
+// `.select("id")` + checking the returned rows is PostgREST's own way to
+// confirm a row actually matched; standalone, exported functions (same
+// "unit-test the Supabase-calling code directly" precedent as
+// fetchAllEnquiries above) so this is covered without React Query's own
+// machinery.
+export async function updateEnquiryStatus({ id, status }: UpdateEnquiryStatusVariables): Promise<void> {
+  const { data, error } = await supabase.from("enquiries").update({ status }).eq("id", id).select("id");
+  if (error) throw error;
+  if (!data || data.length === 0) {
+    throw new Error("No enquiry was updated — it may no longer be visible to this session.");
+  }
+}
+
 /** A single update — enquiries has no second table to keep in sync, so
  * this is already atomic without an RPC (same reasoning as T6's
  * useUpdatePhotoSet). Separate from useToggleEnquiryRead below so the two
@@ -103,10 +122,7 @@ export interface UpdateEnquiryStatusVariables {
 export function useUpdateEnquiryStatus() {
   return useOptimisticMutation<void, UpdateEnquiryStatusVariables, AdminEnquiryRow[]>({
     queryKey: ADMIN_ENQUIRIES_QUERY_KEY,
-    mutationFn: async ({ id, status }) => {
-      const { error } = await supabase.from("enquiries").update({ status }).eq("id", id);
-      if (error) throw error;
-    },
+    mutationFn: updateEnquiryStatus,
     updateCache: (previous, { id, status }) => updateCacheFor(id, { status })(previous),
     errorMessage: () => "Couldn't update the status — please try again.",
   });
@@ -117,13 +133,20 @@ export interface ToggleEnquiryReadVariables {
   isRead: boolean;
 }
 
+// See updateEnquiryStatus above for why this checks the returned rows
+// rather than just the error.
+export async function toggleEnquiryRead({ id, isRead }: ToggleEnquiryReadVariables): Promise<void> {
+  const { data, error } = await supabase.from("enquiries").update({ is_read: isRead }).eq("id", id).select("id");
+  if (error) throw error;
+  if (!data || data.length === 0) {
+    throw new Error("No enquiry was updated — it may no longer be visible to this session.");
+  }
+}
+
 export function useToggleEnquiryRead() {
   return useOptimisticMutation<void, ToggleEnquiryReadVariables, AdminEnquiryRow[]>({
     queryKey: ADMIN_ENQUIRIES_QUERY_KEY,
-    mutationFn: async ({ id, isRead }) => {
-      const { error } = await supabase.from("enquiries").update({ is_read: isRead }).eq("id", id);
-      if (error) throw error;
-    },
+    mutationFn: toggleEnquiryRead,
     updateCache: (previous, { id, isRead }) => updateCacheFor(id, { isRead })(previous),
     errorMessage: () => "Couldn't update that — please try again.",
   });
