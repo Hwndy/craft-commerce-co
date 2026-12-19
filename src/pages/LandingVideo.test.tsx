@@ -4,6 +4,7 @@ import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { useFilmControllerStore } from "@/features/film/filmControllerStore";
 import { useGateStore } from "@/features/film/gateStore";
 
 const requestFullscreen = vi.fn().mockResolvedValue(undefined);
@@ -64,6 +65,7 @@ describe("LandingVideo", () => {
     vi.restoreAllMocks();
     vi.unstubAllGlobals();
     useGateStore.setState({ version: null, isUnlocked: false, percent: 0, duration: 0 });
+    useFilmControllerStore.setState({ isRevealed: false, isAutomaticReveal: false, startAtChoice: false });
   });
 
   // docs/decisions.md D-74: real browsers require the Fullscreen API to be
@@ -93,35 +95,57 @@ describe("LandingVideo", () => {
     expect(requestFullscreen).toHaveBeenCalledTimes(1);
   });
 
-  // Owner-reported regression: a device that had already watched the film
-  // still got shown it again on every fresh "/" load — the persisted
-  // "unlocked" flag (gateStore.ts, D-07) was only ever consulted by a
-  // direct /gallery deep link, never by the landing page itself.
-  describe("already-unlocked redirect", () => {
-    it("redirects straight to /gallery when this device has already unlocked the film", async () => {
+  // Client feedback reversed D-97's automatic redirect (docs/decisions.md):
+  // a returning, already-unlocked visitor must still see the landing seal
+  // on `/` — only clicking through skips rewatching the whole film, landing
+  // them on FilmStage's Replay/Continue screen instead.
+  describe("returning-visitor choice", () => {
+    it("does not redirect automatically on mount, even when this device has already unlocked the film", () => {
       useGateStore.setState({ version: 3, isUnlocked: true });
 
-      renderLandingWithGalleryRoute();
-
-      expect(await screen.findByTestId("gallery-marker")).toBeInTheDocument();
-    });
-
-    it("does not redirect while the gate hasn't resolved yet (version still null)", () => {
       renderLandingWithGalleryRoute();
 
       expect(screen.queryByTestId("gallery-marker")).not.toBeInTheDocument();
       expect(screen.getByRole("button", { name: "Enter ALL LIFE" })).toBeInTheDocument();
     });
 
-    it("does not redirect when the gate has resolved but this device hasn't unlocked it", () => {
-      useGateStore.setState({ version: 3, isUnlocked: false });
-
+    it("does not redirect automatically on mount while the gate hasn't resolved yet (version still null)", () => {
       renderLandingWithGalleryRoute();
 
       expect(screen.queryByTestId("gallery-marker")).not.toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Enter ALL LIFE" })).toBeInTheDocument();
     });
 
-    it("lets an already-started click-through finish instead of yanking the visitor away mid-sequence", async () => {
+    it("clicking through when already unlocked goes straight to /gallery for the Replay/Continue choice, skipping the transition sequence", async () => {
+      useGateStore.setState({ version: 3, isUnlocked: true });
+      const user = userEvent.setup();
+      renderLandingWithGalleryRoute();
+
+      await user.click(screen.getByRole("button", { name: "Enter ALL LIFE" }));
+
+      expect(await screen.findByTestId("gallery-marker")).toBeInTheDocument();
+      expect(useFilmControllerStore.getState()).toMatchObject({
+        isRevealed: true,
+        isAutomaticReveal: false,
+        startAtChoice: true,
+      });
+      // The usual transition-clip/prime/fullscreen machinery is for the
+      // entry sequence this path deliberately skips.
+      expect(requestFullscreen).not.toHaveBeenCalled();
+    });
+
+    it("a normal click (not yet unlocked) still runs the full entry sequence, unaffected", async () => {
+      const user = userEvent.setup();
+      renderLanding();
+
+      await user.click(screen.getByRole("button", { name: "Enter ALL LIFE" }));
+
+      expect(screen.getByRole("button", { name: "Skip entry animation" })).toBeInTheDocument();
+      expect(requestFullscreen).toHaveBeenCalledWith(document.documentElement);
+      expect(useFilmControllerStore.getState().startAtChoice).toBe(false);
+    });
+
+    it("a gate update to unlocked after a normal click has already started does not redirect or restart anything", async () => {
       const user = userEvent.setup();
       renderLandingWithGalleryRoute();
 

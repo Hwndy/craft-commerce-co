@@ -30,28 +30,17 @@ const LandingVideo = () => {
 
   const entry = useEntryOrchestrator(handleDone);
 
-  // A device that has already watched the film through once skips the
-  // whole entry sequence (seal, spin-up transition, film) and goes
-  // straight to the gallery board on the very next load — same persisted
-  // "unlocked" flag (gateStore.ts, D-07) a direct /gallery deep link
-  // already skips the film for, just now also consulted from `/` itself,
-  // which previously never checked it at all (owner-reported: "it should
-  // just take them directly to gallery... now it still takes me to the
-  // film"). FilmStage is mounted unconditionally at the app root
-  // (App.tsx), so its own gateInitFor(film.version) effect runs
-  // regardless of which route is active — this just reads that same
-  // store once it resolves, rather than re-fetching anything itself.
-  // Guarded on hasStartedRef so a click that's already in flight when the
-  // gate resolves runs to completion uninterrupted, exactly as D-64's own
-  // click-through behaviour already guarantees, instead of yanking the
-  // visitor away from an entry sequence they just started.
-  const gateVersion = useGateStore((s) => s.version);
+  // A returning visitor (the persisted "unlocked" flag, gateStore.ts,
+  // D-07) still sees the landing seal on `/` — the client's own later
+  // feedback reversed D-97's automatic redirect straight to /gallery — but
+  // clicking through skips rewatching the whole film: handleEnter below
+  // branches on this and lands them on FilmStage's Replay/Continue screen
+  // instead of starting the usual transition-clip-then-film sequence.
+  // FilmStage is mounted unconditionally at the app root (App.tsx), so its
+  // own gateInitFor(film.version) effect runs regardless of which route is
+  // active — this just reads that same store, rather than re-fetching
+  // anything itself.
   const isGateUnlocked = useGateStore((s) => s.isUnlocked);
-  useEffect(() => {
-    if (!hasStartedRef.current && gateVersion !== null && isGateUnlocked) {
-      navigate("/gallery", { replace: true });
-    }
-  }, [gateVersion, isGateUnlocked, navigate]);
 
   // Maximum autoplay reliability (iOS, Android, desktop) for the idle loop.
   useEffect(() => {
@@ -84,6 +73,17 @@ const LandingVideo = () => {
   const handleEnter = useCallback(() => {
     if (hasStartedRef.current) return;
     hasStartedRef.current = true;
+
+    // A returning visitor goes straight to the Replay/Continue choice —
+    // see the isGateUnlocked comment above. No transition clip, priming,
+    // or fullscreen request: FilmStage never starts playback for this
+    // reveal, so none of that machinery is needed.
+    if (isGateUnlocked) {
+      useFilmControllerStore.getState().revealAtChoice();
+      navigate("/gallery");
+      return;
+    }
+
     entry.start();
     void preloadFilmAssets(queryClient);
     // Primes the gallery film's <video> element synchronously within this
@@ -110,7 +110,7 @@ const LandingVideo = () => {
         safetyTimeoutRef.current = setTimeout(handleTransitionEnded, TRANSITION_SAFETY_TIMEOUT_MS);
       }
     }
-  }, [entry, queryClient, handleTransitionEnded]);
+  }, [entry, queryClient, handleTransitionEnded, isGateUnlocked, navigate]);
 
   const handleKeyDown = useCallback(
     (event: KeyboardEvent<HTMLDivElement>) => {
