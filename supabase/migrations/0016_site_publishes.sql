@@ -30,6 +30,15 @@ begin
   new.requested_by := auth.uid();
   new.requested_at := now();
 
+  -- Serialise publishes (found in review, Greptile, PR #52): without this,
+  -- two tabs publishing at the same moment could each run the check below
+  -- before the other's row commits, and both start a build. The lock is
+  -- held until this transaction ends, so a second publish waits for the
+  -- first to commit and then sees its row. Each statement in a volatile
+  -- plpgsql function takes a fresh snapshot under READ COMMITTED, so the
+  -- check after the lock does see it.
+  perform pg_advisory_xact_lock(hashtext('public.site_publishes cooldown'));
+
   if exists (
     select 1 from public.site_publishes
     where requested_at > now() - interval '60 seconds'

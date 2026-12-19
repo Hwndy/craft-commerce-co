@@ -9,7 +9,7 @@
 begin;
 create extension if not exists pgtap;
 
-select plan(12);
+select plan(13);
 
 select has_table('public', 'site_publishes', 'site_publishes exists');
 
@@ -17,6 +17,13 @@ select results_eq(
   $$ select relrowsecurity from pg_class where oid = 'public.site_publishes'::regclass $$,
   $$ values (true) $$,
   'RLS is enabled on site_publishes'
+);
+
+-- Two simultaneous publishes can't be raced in one pgTAP session, so this
+-- checks the serialising lock is in place (Greptile, PR #52).
+select ok(
+  (select prosrc like '%pg_advisory_xact_lock%' from pg_proc where oid = 'public.site_publishes_before_insert'::regproc),
+  'the cooldown check is serialised with a transaction lock'
 );
 
 -- ===== anonymous =====
