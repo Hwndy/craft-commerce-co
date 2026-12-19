@@ -216,6 +216,12 @@ export function FilmStage() {
     }
     if (startAtChoice) {
       skippedStartRef.current = true;
+      // The persistent <video> may still be mid-replay from earlier in this
+      // session: Replay, browser Back to "/", then the seal again. Gallery's
+      // cleanup only hide()s the layer, it never pauses, so without this the
+      // film's sound keeps playing behind Replay/Continue and on over the
+      // collage after Continue (found in review, Greptile, PR #49).
+      videoRef.current?.pause();
       setHasEnded(true);
       useFilmControllerStore.setState({ startAtChoice: false });
       return;
