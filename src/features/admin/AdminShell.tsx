@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 
+import { PublishPanel } from "./components/PublishPanel";
 import { ADMIN_NAV_ITEMS } from "./lib/adminNav";
 import { signOut } from "./lib/auth";
 
@@ -77,16 +78,21 @@ export function AdminShell() {
       </nav>
 
       <div className="flex flex-1 flex-col">
-        {/* Mobile top bar — the sidebar's own account cluster isn't
-            rendered at this breakpoint, so this is mobile's only way to
-            reach 2FA setup or sign out. */}
-        <div className="flex items-center justify-end gap-2 border-b border-border p-3 md:hidden">
-          <Button variant="pill-outline" size="sm" onClick={() => navigate("/admin/mfa-setup")}>
-            Two-factor authentication
-          </Button>
-          <Button variant="pill-outline" size="sm" onClick={onSignOut}>
-            Sign out
-          </Button>
+        {/* Top bar. "Publish changes" (T10, docs/decisions.md D-103)
+            shows at every size, so the owner can publish from whichever
+            section they just edited. The 2FA and sign-out buttons show on
+            phones only: the sidebar's own account cluster isn't rendered
+            at this breakpoint, so this is mobile's only way to reach them. */}
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border p-3">
+          <PublishPanel />
+          <div className="flex items-center gap-2 md:hidden">
+            <Button variant="pill-outline" size="sm" onClick={() => navigate("/admin/mfa-setup")}>
+              Two-factor authentication
+            </Button>
+            <Button variant="pill-outline" size="sm" onClick={onSignOut}>
+              Sign out
+            </Button>
+          </div>
         </div>
         {signOutError && <p className="px-3 pt-2 text-sm text-destructive md:hidden">{signOutError}</p>}
 

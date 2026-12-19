@@ -4,6 +4,9 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 const { signOutMock } = vi.hoisted(() => ({ signOutMock: vi.fn() }));
 vi.mock("./lib/auth", () => ({ signOut: signOutMock }));
+// PublishPanel has its own tests (components/PublishPanel.test.tsx); here
+// it's stubbed so the shell renders without a QueryClient or Supabase.
+vi.mock("./components/PublishPanel", () => ({ PublishPanel: () => <div data-testid="publish-panel" /> }));
 
 import { AdminShell } from "./AdminShell";
 
@@ -47,6 +50,11 @@ describe("AdminShell", () => {
 
     await waitFor(() => expect(screen.getByRole("heading", { name: "Photos" })).toBeInTheDocument());
     expect(screen.queryByRole("heading", { name: "Products" })).not.toBeInTheDocument();
+  });
+
+  it("shows the Publish changes panel once, for every section (T10, D-103)", () => {
+    renderShell("/admin/enquiries");
+    expect(screen.getAllByTestId("publish-panel")).toHaveLength(1);
   });
 
   it("navigates to the MFA setup screen from the sidebar", () => {

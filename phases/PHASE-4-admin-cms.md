@@ -48,7 +48,7 @@
 - [x] Inbox with unread count, read/unread toggle, status, product link, CSV export.
 
 ### T10. Publish flow
-- [ ] A "Publish changes" action (or automatic on save) fires a Supabase Database Webhook to the Vercel deploy hook so the prerendered regions rebuild; show the owner a "Site updating" indicator and the last published time. Document the webhook setup and secret handling in `docs/admin-setup.md`.
+- [x] A "Publish changes" action (or automatic on save) fires a Supabase Database Webhook to the Vercel deploy hook so the prerendered regions rebuild; show the owner a "Site updating" indicator and the last published time. Document the webhook setup and secret handling in `docs/admin-setup.md`. (docs/decisions.md D-103 — migration 0016 `site_publishes` + `PublishPanel` in the admin top bar; the dashboard webhook still needs the owner's Vercel deploy hook URL before a publish actually rebuilds anything)
 - [ ] Audit log screen (FR-7.7, optional): who changed what and when.
 
 ### T11. Quality pass

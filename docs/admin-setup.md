@@ -44,6 +44,52 @@ it for them.
 
 ## 5. Publish webhook (T10)
 
-Covered once T10 lands — needs the owner's Vercel deploy hook URL
-(`docs/decisions.md`'s owner-questions table) before the Supabase Database
-Webhook can be wired up for real.
+The admin's **Publish changes** button (top bar of every admin section)
+inserts a row into `public.site_publishes` (migration 0016,
+`docs/decisions.md` D-103). A Supabase Database Webhook turns that insert
+into a call to Vercel's deploy hook, so the site rebuilds.
+
+Until prerendering lands in Phase 5, the public site reads published
+content from Supabase live, so edits already show without a rebuild. Set
+this up anyway so publishing works the day prerendering ships.
+
+One exception: **Layout** edits (the numeric x/y/size overrides and Auto
+layout) don't show on the public site at all yet, with or without a
+rebuild, because none of today's regions read that saved geometry
+(`docs/decisions.md` D-96).
+
+**Keep the deploy hook URL secret.** Anyone who has it can start builds on
+the Vercel project. It goes only into the webhook config in the Supabase
+dashboard: never into this repo, `.env.example`, a `VITE_` variable or a
+chat message.
+
+1. **Create the deploy hook in Vercel.** Project → **Settings** → **Git** →
+   **Deploy Hooks** → name it `supabase-publish`, branch `main` → **Create
+   Hook**, then copy the URL.
+2. **Create the webhook in Supabase.** Dashboard → **Database** →
+   **Webhooks** (on newer dashboards, **Integrations** → **Database
+   Webhooks**) → **Create a new hook**:
+   - Name: `publish-site`
+   - Table: `site_publishes`
+   - Events: **Insert** only
+   - Type: **HTTP Request**, method **POST**
+   - URL: the deploy hook URL from step 1
+   - Leave the default `Content-type: application/json` header; Vercel
+     ignores the body.
+3. **Check it.** Sign in to `/admin`, press **Publish changes**, and watch a
+   new deployment start under the Vercel project's **Deployments** tab
+   within a few seconds. Supabase → **Database** → **Webhooks** shows each
+   call and its response code if it doesn't.
+
+Notes:
+
+- A second publish within one minute of the last is refused by the
+  database (the admin shows "published less than a minute ago"), so a
+  double tap can't queue two builds.
+- "Site updating" shows for five minutes after a publish. The admin can't
+  see Vercel's real build status (that would need a Vercel API token in
+  the browser), so it's a fixed window, not a live reading.
+- To rotate the hook (for example if the URL leaks), delete it in Vercel,
+  create a new one and paste the new URL into the same Supabase webhook.
+- Production uses its own deploy hook and webhook (Phase 5 launch
+  checklist).

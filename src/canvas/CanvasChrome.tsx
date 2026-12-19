@@ -10,6 +10,7 @@ import { useCameraStore } from "./store";
 import type { Viewpoint } from "./types";
 import { useGuidedModeStore } from "./useGuidedModeStore";
 import { cameraForViewpoint, getViewpoint, listViewpoints } from "./viewpoints";
+import { zoomAtViewportCenter, ZOOM_STEP_FACTOR } from "./zoomControl";
 
 const POLL_MS = 200;
 /** Client feedback (docs/decisions.md D-71): fade the minimap out after
@@ -17,6 +18,9 @@ const POLL_MS = 200;
  * moves. */
 const MINIMAP_FADE_MS = 3000;
 const CAMERA_MOVE_EPSILON = 0.5;
+/** How close to a zoom limit counts as "at" it, so the matching zoom
+ * button can be disabled instead of doing nothing when pressed. */
+const ZOOM_LIMIT_EPSILON = 0.001;
 /** Default half-extent used to draw a region's box on the minimap — there's
  * no literal "region bounds" table, only viewpoints (a camera position);
  * this approximates the same 800x600 footprint Gallery.tsx's Region uses. */
@@ -113,6 +117,7 @@ interface CanvasChromeProps {
 export function CanvasChrome({ onWatchFilm }: CanvasChromeProps) {
   const [camera, setCamera] = useState(() => useCameraStore.getState().camera);
   const [viewport, setViewport] = useState(() => useCameraStore.getState().viewport);
+  const [isFlying, setIsFlying] = useState(() => useCameraStore.getState().isFlying);
   const mode = useGuidedModeStore((s) => s.mode);
   // Subscribing to currentIndex (a primitive) is what actually triggers a
   // re-render when the guided position changes; progress() itself is called
@@ -136,6 +141,7 @@ export function CanvasChrome({ onWatchFilm }: CanvasChromeProps) {
       const state = useCameraStore.getState();
       setCamera(state.camera);
       setViewport(state.viewport);
+      setIsFlying(state.isFlying);
 
       const prev = lastCameraRef.current;
       const moved =
@@ -163,6 +169,24 @@ export function CanvasChrome({ onWatchFilm }: CanvasChromeProps) {
   // button's own label can tell "there's nowhere further to go" (undefined)
   // apart from "the next stop is this one" (a real Viewpoint).
   const nextViewpoint = path[currentIndex + 1];
+
+  const { zoomLimits } = useCameraStore.getState();
+  const atMinZoom = camera.zoom <= zoomLimits.min + ZOOM_LIMIT_EPSILON;
+  const atMaxZoom = camera.zoom >= zoomLimits.max - ZOOM_LIMIT_EPSILON;
+
+  function zoomAndRefresh(factor: number) {
+    // A flight (guided Next/Previous, Home, a minimap click) re-applies its
+    // own interpolated camera every frame from the start/target it captured
+    // (store.ts flyTo), so a zoom step taken mid-flight would be undone on
+    // the very next frame (found in review, CodeRabbit, PR #52). The
+    // buttons are disabled while flying; this guards a press that lands
+    // between polls.
+    if (useCameraStore.getState().isFlying) return;
+    zoomAtViewportCenter(factor);
+    // Refresh straight away rather than waiting for the next poll tick, so
+    // the disabled state at a limit is right on the very next render.
+    setCamera(useCameraStore.getState().camera);
+  }
 
   function flyToViewpoint(viewpoint: Viewpoint) {
     const { viewport, flyTo } = useCameraStore.getState();
@@ -360,10 +384,43 @@ export function CanvasChrome({ onWatchFilm }: CanvasChromeProps) {
         </div>
       )}
 
-      {/* Home (recentre) — the mockup's crosshair icon in its zoom-control
-          cluster, bottom-right. Mirrors the minimap's bottom-20 so it
-          clears the bottom bar's "Next" CTA in the same corner. */}
-      <div data-canvas-chrome className="pointer-events-auto absolute bottom-20 right-4">
+      {/* Page-wide zoom out / zoom in, then Home (recentre) — the mockup's
+          zoom-control cluster, bottom-right. Mirrors the minimap's
+          bottom-20 so it clears the bottom bar's "Next" CTA in the same
+          corner.
+
+          Client feedback, 18 Nov 2026 (docs/decisions.md D-102): zoom
+          buttons used to exist on the Collage screen only (CollageChrome,
+          D-45); the client asked for zoom in/out across the whole page.
+          They live here now, beside Home, so they show on every region,
+          and CollageChrome keeps only its own Recentre. Same one-step
+          zoom about the viewport centre the +/- keys use
+          (zoomControl.ts). Each button is disabled at its zoom limit, and
+          both are disabled during a camera flight (which would otherwise
+          undo the step on its next frame), so a press never silently does
+          nothing. The cream backing matches
+          CollageChrome's cluster, so the outline icons stay readable over
+          photos or the shop's coloured walls. */}
+      <div
+        data-canvas-chrome
+        className="pointer-events-auto absolute bottom-20 right-4 flex items-center gap-1.5 rounded-full border border-shop-ink/10 bg-shop-cream/90 p-1 backdrop-blur-sm"
+      >
+        <IconButton
+          variant="chrome-pill-outline"
+          aria-label="Zoom out"
+          disabled={atMinZoom || isFlying}
+          onClick={() => zoomAndRefresh(1 / ZOOM_STEP_FACTOR)}
+        >
+          −
+        </IconButton>
+        <IconButton
+          variant="chrome-pill-outline"
+          aria-label="Zoom in"
+          disabled={atMaxZoom || isFlying}
+          onClick={() => zoomAndRefresh(ZOOM_STEP_FACTOR)}
+        >
+          +
+        </IconButton>
         <IconButton variant="chrome-pill-outline" aria-label="Home" onClick={() => flyToViewpoint(getViewpoint("landing"))}>
           ⊙
         </IconButton>
