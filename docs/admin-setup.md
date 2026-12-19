@@ -53,6 +53,11 @@ Until prerendering lands in Phase 5, the public site reads published
 content from Supabase live, so edits already show without a rebuild. Set
 this up anyway so publishing works the day prerendering ships.
 
+One exception: **Layout** edits (the numeric x/y/size overrides and Auto
+layout) don't show on the public site at all yet, with or without a
+rebuild, because none of today's regions read that saved geometry
+(`docs/decisions.md` D-96).
+
 **Keep the deploy hook URL secret.** Anyone who has it can start builds on
 the Vercel project. It goes only into the webhook config in the Supabase
 dashboard: never into this repo, `.env.example`, a `VITE_` variable or a

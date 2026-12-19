@@ -117,6 +117,7 @@ interface CanvasChromeProps {
 export function CanvasChrome({ onWatchFilm }: CanvasChromeProps) {
   const [camera, setCamera] = useState(() => useCameraStore.getState().camera);
   const [viewport, setViewport] = useState(() => useCameraStore.getState().viewport);
+  const [isFlying, setIsFlying] = useState(() => useCameraStore.getState().isFlying);
   const mode = useGuidedModeStore((s) => s.mode);
   // Subscribing to currentIndex (a primitive) is what actually triggers a
   // re-render when the guided position changes; progress() itself is called
@@ -140,6 +141,7 @@ export function CanvasChrome({ onWatchFilm }: CanvasChromeProps) {
       const state = useCameraStore.getState();
       setCamera(state.camera);
       setViewport(state.viewport);
+      setIsFlying(state.isFlying);
 
       const prev = lastCameraRef.current;
       const moved =
@@ -173,6 +175,13 @@ export function CanvasChrome({ onWatchFilm }: CanvasChromeProps) {
   const atMaxZoom = camera.zoom >= zoomLimits.max - ZOOM_LIMIT_EPSILON;
 
   function zoomAndRefresh(factor: number) {
+    // A flight (guided Next/Previous, Home, a minimap click) re-applies its
+    // own interpolated camera every frame from the start/target it captured
+    // (store.ts flyTo), so a zoom step taken mid-flight would be undone on
+    // the very next frame (found in review, CodeRabbit, PR #52). The
+    // buttons are disabled while flying; this guards a press that lands
+    // between polls.
+    if (useCameraStore.getState().isFlying) return;
     zoomAtViewportCenter(factor);
     // Refresh straight away rather than waiting for the next poll tick, so
     // the disabled state at a limit is right on the very next render.
@@ -386,8 +395,10 @@ export function CanvasChrome({ onWatchFilm }: CanvasChromeProps) {
           They live here now, beside Home, so they show on every region,
           and CollageChrome keeps only its own Recentre. Same one-step
           zoom about the viewport centre the +/- keys use
-          (zoomControl.ts). Each button is disabled at its zoom limit so a
-          press never silently does nothing. The cream backing matches
+          (zoomControl.ts). Each button is disabled at its zoom limit, and
+          both are disabled during a camera flight (which would otherwise
+          undo the step on its next frame), so a press never silently does
+          nothing. The cream backing matches
           CollageChrome's cluster, so the outline icons stay readable over
           photos or the shop's coloured walls. */}
       <div
@@ -397,7 +408,7 @@ export function CanvasChrome({ onWatchFilm }: CanvasChromeProps) {
         <IconButton
           variant="chrome-pill-outline"
           aria-label="Zoom out"
-          disabled={atMinZoom}
+          disabled={atMinZoom || isFlying}
           onClick={() => zoomAndRefresh(1 / ZOOM_STEP_FACTOR)}
         >
           −
@@ -405,7 +416,7 @@ export function CanvasChrome({ onWatchFilm }: CanvasChromeProps) {
         <IconButton
           variant="chrome-pill-outline"
           aria-label="Zoom in"
-          disabled={atMaxZoom}
+          disabled={atMaxZoom || isFlying}
           onClick={() => zoomAndRefresh(ZOOM_STEP_FACTOR)}
         >
           +

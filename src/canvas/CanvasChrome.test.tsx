@@ -120,6 +120,21 @@ describe("CanvasChrome", () => {
       expect(screen.getByRole("button", { name: "Zoom in" })).toBeEnabled();
     });
 
+    it("disables both zoom buttons during a camera flight (CodeRabbit, PR #52)", () => {
+      useCameraStore.setState({ isFlying: true });
+      renderChrome();
+      expect(screen.getByRole("button", { name: "Zoom in" })).toBeDisabled();
+      expect(screen.getByRole("button", { name: "Zoom out" })).toBeDisabled();
+    });
+
+    it("re-enables the zoom buttons once the flight ends", async () => {
+      useCameraStore.setState({ isFlying: true });
+      renderChrome();
+      expect(screen.getByRole("button", { name: "Zoom in" })).toBeDisabled();
+      useCameraStore.setState({ isFlying: false });
+      await waitFor(() => expect(screen.getByRole("button", { name: "Zoom in" })).toBeEnabled());
+    });
+
     it("disables Zoom in straight after the press that reaches the limit, without waiting for the poll", () => {
       const { max } = useCameraStore.getState().zoomLimits;
       useCameraStore.setState({ camera: { x: 0, y: 0, zoom: max / 1.1 } });
