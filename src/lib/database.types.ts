@@ -1,16 +1,14 @@
-// Normally generated: `npx supabase gen types typescript --local > src/lib/database.types.ts`.
-// The `enquiries`/`product_media`/`products` tables and `product_status`/
-// `product_zone` enums (migration 0003_shop_and_enquiries) were added by
-// hand instead — this sandbox has no local Supabase to regenerate against
-// (docs/decisions.md D-47) — by matching the existing entries' exact shape
-// against that migration's SQL. The `create_product_with_node` /
-// `update_product_with_node` / `delete_product_with_node` /
-// `reorder_products` functions (migration 0010_admin_product_write_rpcs)
-// and the `reorder_photo_sets`/`reorder_photos` functions (migration
-// 0011_admin_photo_write_rpcs) were added by hand the same way. Re-run
-// the real generator once a Supabase connection is available, to
-// replace this manual edit with the genuine output.
-export type Json = string | number | boolean | null | { [key: string]: Json | undefined } | Json[];
+// Generated: `npx supabase gen types typescript --local > src/lib/database.types.ts`, then
+// `npx prettier --write src/lib/database.types.ts`. Regenerated for real against a live
+// local stack (Phase 4 T9, D-100) — the previous hand-maintained version (D-47/D-85/D-95)
+// had drifted (missing `audit_log`/`pages`, stale RPC signatures); this replaces it wholesale.
+export type Json =
+  | string
+  | number
+  | boolean
+  | null
+  | { [key: string]: Json | undefined }
+  | Json[];
 
 export type Database = {
   graphql_public: {
@@ -22,7 +20,12 @@ export type Database = {
     };
     Functions: {
       graphql: {
-        Args: { extensions?: Json; operationName?: string; query?: string; variables?: Json };
+        Args: {
+          extensions?: Json;
+          operationName?: string;
+          query?: string;
+          variables?: Json;
+        };
         Returns: Json;
       };
     };
@@ -35,6 +38,37 @@ export type Database = {
   };
   public: {
     Tables: {
+      audit_log: {
+        Row: {
+          action: string;
+          created_at: string;
+          diff: Json | null;
+          entity: string;
+          entity_id: string | null;
+          id: number;
+          user_id: string | null;
+        };
+        ComputedFields: never;
+        Insert: {
+          action: string;
+          created_at?: string;
+          diff?: Json | null;
+          entity: string;
+          entity_id?: string | null;
+          id?: never;
+          user_id?: string | null;
+        };
+        Update: {
+          action?: string;
+          created_at?: string;
+          diff?: Json | null;
+          entity?: string;
+          entity_id?: string | null;
+          id?: never;
+          user_id?: string | null;
+        };
+        Relationships: [];
+      };
       canvas_nodes: {
         Row: {
           height: number;
@@ -93,6 +127,7 @@ export type Database = {
           email: string;
           id: string;
           ip_hash: string | null;
+          is_read: boolean;
           message: string;
           name: string;
           product_id: string | null;
@@ -104,6 +139,7 @@ export type Database = {
           email: string;
           id?: string;
           ip_hash?: string | null;
+          is_read?: boolean;
           message: string;
           name: string;
           product_id?: string | null;
@@ -114,6 +150,7 @@ export type Database = {
           email?: string;
           id?: string;
           ip_hash?: string | null;
+          is_read?: boolean;
           message?: string;
           name?: string;
           product_id?: string | null;
@@ -226,13 +263,6 @@ export type Database = {
         };
         Relationships: [];
       };
-      // Hand-written, not generated: migration 0005_pages_audit_admin
-      // added this table in Phase 4 T1, but this file was never
-      // regenerated since (no local Supabase/Docker in this sandbox to
-      // run `supabase gen types` against) — docs/decisions.md D-95.
-      // Columns match that migration exactly; replace this block with a
-      // real `npx supabase gen types typescript --local` run once that's
-      // possible again.
       pages: {
         Row: {
           body_markdown: string;
@@ -481,52 +511,74 @@ export type Database = {
       [_ in never]: never;
     };
     Functions: {
-      is_admin: { Args: Record<PropertyKey, never>; Returns: boolean };
+      auto_layout_region: {
+        Args: {
+          p_ids: string[];
+          p_rotations: number[];
+          p_xs: number[];
+          p_ys: number[];
+        };
+        Returns: undefined;
+      };
       create_product_with_node: {
         Args: {
-          p_slug: string;
-          p_name: string;
-          p_price_amount: number;
-          p_description: string | null;
           p_bullets: Json;
-          p_status: Database["public"]["Enums"]["product_status"];
-          p_zone: Database["public"]["Enums"]["product_zone"];
-          p_on_sale: boolean;
-          p_sort_order: number;
-          p_region: string;
+          p_description: string;
+          p_name: string;
+          p_node_height: number;
+          p_node_width: number;
           p_node_x: number;
           p_node_y: number;
-          p_node_width: number;
-          p_node_height: number;
-        };
-        Returns: Database["public"]["Tables"]["products"]["Row"];
-      };
-      update_product_with_node: {
-        Args: {
-          p_id: string;
-          p_slug: string;
-          p_name: string;
+          p_on_sale: boolean;
           p_price_amount: number;
-          p_description: string | null;
-          p_bullets: Json;
+          p_region: string;
+          p_slug: string;
+          p_sort_order: number;
           p_status: Database["public"]["Enums"]["product_status"];
           p_zone: Database["public"]["Enums"]["product_zone"];
-          p_on_sale: boolean;
-          p_published: boolean;
-          p_poster_media_id: string | null;
-          p_video_media_id: string | null;
-          p_region: string;
         };
-        Returns: Database["public"]["Tables"]["products"]["Row"];
+        Returns: {
+          bullets: NonNullable<Json>;
+          created_at: string;
+          description: string | null;
+          id: string;
+          name: string;
+          on_sale: boolean;
+          poster_media_id: string | null;
+          price_amount: number;
+          price_currency: string;
+          published: boolean;
+          slug: string;
+          sort_order: number;
+          status: Database["public"]["Enums"]["product_status"];
+          updated_at: string;
+          video_media_id: string | null;
+          zone: Database["public"]["Enums"]["product_zone"];
+        };
+        SetofOptions: {
+          from: "*";
+          to: "products";
+          isOneToOne: true;
+          isSetofReturn: false;
+        };
       };
-      delete_product_with_node: {
-        Args: { p_id: string };
-        Returns: undefined;
+      delete_product_with_node: { Args: { p_id: string }; Returns: undefined };
+      insert_enquiry_rate_limited: {
+        Args: {
+          p_email: string;
+          p_ip_hash: string;
+          p_message: string;
+          p_name: string;
+          p_product_id: string;
+          p_rate_limit_max: number;
+          p_rate_limit_window: string;
+        };
+        Returns: {
+          id: string;
+          rate_limited: boolean;
+        }[];
       };
-      reorder_products: {
-        Args: { p_ids: string[]; p_sort_orders: number[] };
-        Returns: undefined;
-      };
+      is_admin: { Args: Record<PropertyKey, never>; Returns: boolean };
       reorder_photo_sets: {
         Args: { p_ids: string[]; p_sort_orders: number[] };
         Returns: undefined;
@@ -535,12 +587,50 @@ export type Database = {
         Args: { p_ids: string[]; p_sort_orders: number[] };
         Returns: undefined;
       };
-      // Hand-written, not generated (same reason/caveat as the `pages`
-      // table above — docs/decisions.md D-95/D-96): migration
-      // 0013_auto_layout_region added this in Phase 4 T8.
-      auto_layout_region: {
-        Args: { p_ids: string[]; p_xs: number[]; p_ys: number[]; p_rotations: number[] };
+      reorder_products: {
+        Args: { p_ids: string[]; p_sort_orders: number[] };
         Returns: undefined;
+      };
+      update_product_with_node: {
+        Args: {
+          p_bullets: Json;
+          p_description: string;
+          p_id: string;
+          p_name: string;
+          p_on_sale: boolean;
+          p_poster_media_id: string;
+          p_price_amount: number;
+          p_published: boolean;
+          p_region: string;
+          p_slug: string;
+          p_status: Database["public"]["Enums"]["product_status"];
+          p_video_media_id: string;
+          p_zone: Database["public"]["Enums"]["product_zone"];
+        };
+        Returns: {
+          bullets: NonNullable<Json>;
+          created_at: string;
+          description: string | null;
+          id: string;
+          name: string;
+          on_sale: boolean;
+          poster_media_id: string | null;
+          price_amount: number;
+          price_currency: string;
+          published: boolean;
+          slug: string;
+          sort_order: number;
+          status: Database["public"]["Enums"]["product_status"];
+          updated_at: string;
+          video_media_id: string | null;
+          zone: Database["public"]["Enums"]["product_zone"];
+        };
+        SetofOptions: {
+          from: "*";
+          to: "products";
+          isOneToOne: true;
+          isSetofReturn: false;
+        };
       };
     };
     Enums: {
@@ -557,27 +647,34 @@ export type Database = {
 
 type DatabaseWithoutInternals = Omit<Database, "__InternalSupabase">;
 
-type DefaultSchema = DatabaseWithoutInternals[Extract<keyof Database, "public">];
+type DefaultSchema = DatabaseWithoutInternals[Extract<
+  keyof Database,
+  "public"
+>];
 
 export type Tables<
   DefaultSchemaTableNameOrOptions extends
     | keyof (DefaultSchema["Tables"] & DefaultSchema["Views"])
     | { schema: keyof DatabaseWithoutInternals },
-  TableName extends (DefaultSchemaTableNameOrOptions extends {
+  TableName extends DefaultSchemaTableNameOrOptions extends {
     schema: keyof DatabaseWithoutInternals;
   }
     ? keyof (DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"] &
         DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Views"])
-    : never) = never,
-> = DefaultSchemaTableNameOrOptions extends { schema: keyof DatabaseWithoutInternals }
+    : never = never,
+> = DefaultSchemaTableNameOrOptions extends {
+  schema: keyof DatabaseWithoutInternals;
+}
   ? (DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"] &
       DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Views"])[TableName] extends {
       Row: infer R;
     }
     ? R
     : never
-  : DefaultSchemaTableNameOrOptions extends keyof (DefaultSchema["Tables"] & DefaultSchema["Views"])
-    ? (DefaultSchema["Tables"] & DefaultSchema["Views"])[DefaultSchemaTableNameOrOptions] extends {
+  : DefaultSchemaTableNameOrOptions extends keyof (DefaultSchema["Tables"] &
+        DefaultSchema["Views"])
+    ? (DefaultSchema["Tables"] &
+        DefaultSchema["Views"])[DefaultSchemaTableNameOrOptions] extends {
         Row: infer R;
       }
       ? R
@@ -588,12 +685,14 @@ export type TablesInsert<
   DefaultSchemaTableNameOrOptions extends
     | keyof DefaultSchema["Tables"]
     | { schema: keyof DatabaseWithoutInternals },
-  TableName extends (DefaultSchemaTableNameOrOptions extends {
+  TableName extends DefaultSchemaTableNameOrOptions extends {
     schema: keyof DatabaseWithoutInternals;
   }
     ? keyof DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"]
-    : never) = never,
-> = DefaultSchemaTableNameOrOptions extends { schema: keyof DatabaseWithoutInternals }
+    : never = never,
+> = DefaultSchemaTableNameOrOptions extends {
+  schema: keyof DatabaseWithoutInternals;
+}
   ? DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"][TableName] extends {
       Insert: infer I;
     }
@@ -611,12 +710,14 @@ export type TablesUpdate<
   DefaultSchemaTableNameOrOptions extends
     | keyof DefaultSchema["Tables"]
     | { schema: keyof DatabaseWithoutInternals },
-  TableName extends (DefaultSchemaTableNameOrOptions extends {
+  TableName extends DefaultSchemaTableNameOrOptions extends {
     schema: keyof DatabaseWithoutInternals;
   }
     ? keyof DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"]
-    : never) = never,
-> = DefaultSchemaTableNameOrOptions extends { schema: keyof DatabaseWithoutInternals }
+    : never = never,
+> = DefaultSchemaTableNameOrOptions extends {
+  schema: keyof DatabaseWithoutInternals;
+}
   ? DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"][TableName] extends {
       Update: infer U;
     }
@@ -634,12 +735,14 @@ export type Enums<
   DefaultSchemaEnumNameOrOptions extends
     | keyof DefaultSchema["Enums"]
     | { schema: keyof DatabaseWithoutInternals },
-  EnumName extends (DefaultSchemaEnumNameOrOptions extends {
+  EnumName extends DefaultSchemaEnumNameOrOptions extends {
     schema: keyof DatabaseWithoutInternals;
   }
     ? keyof DatabaseWithoutInternals[DefaultSchemaEnumNameOrOptions["schema"]]["Enums"]
-    : never) = never,
-> = DefaultSchemaEnumNameOrOptions extends { schema: keyof DatabaseWithoutInternals }
+    : never = never,
+> = DefaultSchemaEnumNameOrOptions extends {
+  schema: keyof DatabaseWithoutInternals;
+}
   ? DatabaseWithoutInternals[DefaultSchemaEnumNameOrOptions["schema"]]["Enums"][EnumName]
   : DefaultSchemaEnumNameOrOptions extends keyof DefaultSchema["Enums"]
     ? DefaultSchema["Enums"][DefaultSchemaEnumNameOrOptions]
@@ -649,12 +752,14 @@ export type CompositeTypes<
   PublicCompositeTypeNameOrOptions extends
     | keyof DefaultSchema["CompositeTypes"]
     | { schema: keyof DatabaseWithoutInternals },
-  CompositeTypeName extends (PublicCompositeTypeNameOrOptions extends {
+  CompositeTypeName extends PublicCompositeTypeNameOrOptions extends {
     schema: keyof DatabaseWithoutInternals;
   }
     ? keyof DatabaseWithoutInternals[PublicCompositeTypeNameOrOptions["schema"]]["CompositeTypes"]
-    : never) = never,
-> = PublicCompositeTypeNameOrOptions extends { schema: keyof DatabaseWithoutInternals }
+    : never = never,
+> = PublicCompositeTypeNameOrOptions extends {
+  schema: keyof DatabaseWithoutInternals;
+}
   ? DatabaseWithoutInternals[PublicCompositeTypeNameOrOptions["schema"]]["CompositeTypes"][CompositeTypeName]
   : PublicCompositeTypeNameOrOptions extends keyof DefaultSchema["CompositeTypes"]
     ? DefaultSchema["CompositeTypes"][PublicCompositeTypeNameOrOptions]
