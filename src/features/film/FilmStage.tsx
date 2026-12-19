@@ -78,6 +78,10 @@ export function FilmStage() {
   const isUnlocked = useGateStore((s) => s.isUnlocked);
   const gatePercent = useGateStore((s) => s.percent);
   const gateDuration = useGateStore((s) => s.duration);
+  // Exposed as data-gate-ready below so e2e tests can wait for the persisted
+  // unlock to be restored (initFor runs once the film query resolves, before
+  // any media loads) instead of guessing from video metadata.
+  const gateVersion = useGateStore((s) => s.version);
   const [hasEnded, setHasEnded] = useState(false);
 
   useEffect(() => {
@@ -347,6 +351,11 @@ export function FilmStage() {
       // isRevealed, it was never responsible for pausing the video
       // (Continue never needed to: by the time it's clickable, the film
       // has already ended on its own) — found in review, Greptile, PR #3.
+      // cancelStart() first, for the same reason as the choice path above:
+      // this pause rejects a start() still waiting on play() with
+      // AbortError, and its muted retry would keep the film playing under
+      // the hidden layer (found in review, CodeRabbit, PR #51).
+      useFilmControllerStore.getState().cancelStart();
       videoRef.current?.pause();
       useFilmControllerStore.getState().hide();
     }
@@ -356,6 +365,7 @@ export function FilmStage() {
     <div
       ref={stageRef}
       data-testid="film-stage"
+      data-gate-ready={gateVersion != null ? "true" : "false"}
       style={isRevealed ? revealedLayerStyle : hiddenLayerStyle}
       className="font-body text-sm text-white"
     >

@@ -397,6 +397,51 @@ describe("FilmStage", () => {
     });
   });
 
+  // Found in review (CodeRabbit, PR #51): the automatic dismiss pauses the
+  // video too, which rejects a still-pending start() with AbortError. That
+  // must not trigger the muted retry and leave the film playing under the
+  // hidden layer.
+  it("does not restart the film muted when the automatic dismiss interrupts a pending start", async () => {
+    let rejectPending: (reason: unknown) => void = () => {};
+    const play = vi.spyOn(HTMLMediaElement.prototype, "play").mockImplementation(
+      () =>
+        new Promise<void>((_, reject) => {
+          rejectPending = reject;
+        })
+    );
+    play.mockClear();
+    mockFilmData.current = { ...film, media: { ...film.media, hlsMaster: "film/master.m3u8" } };
+    useGateStore.setState({ version: 1, isUnlocked: true });
+    const { container } = render(<FilmStage />);
+    const video = container.querySelector("video") as HTMLVideoElement;
+    video.pause = vi.fn();
+
+    act(() => {
+      useFilmControllerStore.getState().revealAutomatically();
+    });
+    expect(useFilmControllerStore.getState().isRevealed).toBe(false);
+
+    await act(async () => {
+      rejectPending(new DOMException("interrupted by pause()", "AbortError"));
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+
+    expect(play).toHaveBeenCalledTimes(1);
+    play.mockResolvedValue(undefined);
+  });
+
+  it("marks data-gate-ready once the gate has been initialised for the film", () => {
+    const { getByTestId } = render(<FilmStage />);
+    expect(getByTestId("film-stage")).toHaveAttribute("data-gate-ready", "true");
+  });
+
+  it("leaves data-gate-ready false while the film is still loading", () => {
+    mockFilmData.current = undefined;
+    const { getByTestId } = render(<FilmStage />);
+    expect(getByTestId("film-stage")).toHaveAttribute("data-gate-ready", "false");
+  });
+
   // D-101: a returning visitor's click-through from the landing seal
   // (LandingVideo.tsx's revealAtChoice()) must land straight on the
   // Replay/Continue screen, not rewatch the film from the start.

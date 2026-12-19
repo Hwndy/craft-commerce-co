@@ -86,16 +86,12 @@ test.describe("entry sequence", () => {
     await expect(page.getByRole("button", { name: "Enter ALL LIFE" })).toBeVisible();
 
     // Wait for the persisted unlock to be restored before clicking. The gate
-    // store starts locked and FilmStage only restores it once the film query
-    // resolves; the hidden film video having metadata means that query has
-    // resolved. A click before then takes D-101's early-click fallback (the
-    // full ~7.8s entry sequence), which this test is not about (found in
-    // review, CodeRabbit, PR #49).
-    await expect
-      .poll(() =>
-        page.locator('[data-testid="film-stage"] video').evaluate((el: HTMLVideoElement) => el.readyState)
-      )
-      .toBeGreaterThanOrEqual(1);
+    // store starts locked and FilmStage restores it once the film query
+    // resolves, before any media loads; FilmStage marks that moment with
+    // data-gate-ready. A click before then takes D-101's early-click
+    // fallback (the full ~7.8s entry sequence), which this test is not about
+    // (found in review, CodeRabbit, PRs #49 and #51).
+    await expect(page.getByTestId("film-stage")).toHaveAttribute("data-gate-ready", "true");
 
     // Clicking through skips rewatching the film: straight to /gallery,
     // landing on the Replay/Continue choice rather than the board itself.
