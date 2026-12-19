@@ -49,6 +49,14 @@ interface FilmControllerState {
    */
   start: () => Promise<void>;
 
+  /**
+   * Abandons any start() still waiting on play(), so its catch can't fall
+   * through to the muted retry. Call before pausing the video for a reason
+   * of our own (FilmStage's Replay/Continue choice): that pause rejects the
+   * pending play() with AbortError, which is not an autoplay refusal.
+   */
+  cancelStart: () => void;
+
   /** An explicit, visitor-requested reveal — never auto-dismissed. */
   reveal: () => void;
   /** Gallery.tsx's own unconditional mount-time reveal — see isAutomaticReveal. */
@@ -58,6 +66,10 @@ interface FilmControllerState {
   hide: () => void;
   reset: () => void;
 }
+
+// Module-level, not store state: it only orders start() attempts and
+// never needs to trigger a render.
+let startTicket = 0;
 
 export const useFilmControllerStore = create<FilmControllerState>((set, get) => ({
   videoElement: null,
@@ -99,23 +111,35 @@ export const useFilmControllerStore = create<FilmControllerState>((set, get) => 
       return;
     }
 
+    // Each attempt takes a ticket; cancelStart() moves the counter on, and
+    // an attempt whose ticket is stale stops instead of retrying muted.
+    const ticket = ++startTicket;
+
     try {
       videoElement.muted = false;
       await videoElement.play();
+      if (ticket !== startTicket) return;
       set({ fallback: "autoplay" });
       return;
     } catch {
+      if (ticket !== startTicket) return;
       // Fall through to muted.
     }
 
     try {
       videoElement.muted = true;
       await videoElement.play();
+      if (ticket !== startTicket) return;
       set({ fallback: "muted" });
       return;
     } catch {
+      if (ticket !== startTicket) return;
       set({ fallback: "play-button" });
     }
+  },
+
+  cancelStart: () => {
+    startTicket += 1;
   },
 
   reveal: () => set({ isRevealed: true, isAutomaticReveal: false }),

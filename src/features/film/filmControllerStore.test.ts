@@ -140,6 +140,50 @@ describe("start", () => {
   });
 });
 
+describe("cancelStart", () => {
+  // Found in review (CodeRabbit, PR #49): FilmStage pauses the video for
+  // the Replay/Continue choice, which rejects a still-pending play() with
+  // AbortError. That is not an autoplay refusal, so it must not fall
+  // through to the muted retry and start the film again.
+  it("stops a pending start() from retrying muted once it is cancelled", async () => {
+    let rejectFirst: (reason: unknown) => void = () => {};
+    const play = vi
+      .fn()
+      .mockImplementationOnce(
+        () =>
+          new Promise<void>((_, reject) => {
+            rejectFirst = reject;
+          })
+      )
+      .mockResolvedValue(undefined);
+    const video = createMockVideo({ play });
+    useFilmControllerStore.getState().registerVideoElement(video);
+
+    const pending = useFilmControllerStore.getState().start();
+    useFilmControllerStore.getState().cancelStart();
+    rejectFirst(new DOMException("The play() request was interrupted by a call to pause().", "AbortError"));
+    await pending;
+
+    expect(play).toHaveBeenCalledTimes(1);
+    expect(useFilmControllerStore.getState().fallback).toBe("autoplay");
+  });
+
+  it("leaves a later, uncancelled start() free to use the muted fallback", async () => {
+    const play = vi
+      .fn()
+      .mockRejectedValueOnce(new DOMException("blocked", "NotAllowedError"))
+      .mockResolvedValue(undefined);
+    const video = createMockVideo({ play });
+    useFilmControllerStore.getState().registerVideoElement(video);
+
+    useFilmControllerStore.getState().cancelStart();
+    await useFilmControllerStore.getState().start();
+
+    expect(play).toHaveBeenCalledTimes(2);
+    expect(useFilmControllerStore.getState().fallback).toBe("muted");
+  });
+});
+
 describe("reveal / hide / reset", () => {
   it("toggles isRevealed", () => {
     useFilmControllerStore.getState().reveal();
