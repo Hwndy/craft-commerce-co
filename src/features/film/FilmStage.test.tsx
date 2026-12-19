@@ -455,6 +455,47 @@ describe("FilmStage", () => {
       expect(play).not.toHaveBeenCalled();
     });
 
+    // Found in review (CodeRabbit, PR #49): if the earlier start() is still
+    // waiting on play() when the visitor comes back to the choice, the pause
+    // rejects it with AbortError. That must not trigger the muted retry,
+    // which would start the film again and dismiss Replay/Continue.
+    it("does not restart the film muted when the choice interrupts a pending start", async () => {
+      let rejectPending: (reason: unknown) => void = () => {};
+      const play = vi.spyOn(HTMLMediaElement.prototype, "play").mockImplementation(
+        () =>
+          new Promise<void>((_, reject) => {
+            rejectPending = reject;
+          })
+      );
+      play.mockClear();
+      mockFilmData.current = { ...film, media: { ...film.media, hlsMaster: "film/master.m3u8" } };
+      useGateStore.setState({ version: 1, isUnlocked: true });
+      const { container, getByRole } = render(<FilmStage />);
+      const video = container.querySelector("video") as HTMLVideoElement;
+      video.pause = vi.fn();
+
+      act(() => {
+        useFilmControllerStore.getState().reveal();
+      });
+      expect(play).toHaveBeenCalledTimes(1);
+      act(() => {
+        useFilmControllerStore.getState().hide();
+      });
+      act(() => {
+        useFilmControllerStore.getState().revealAtChoice();
+      });
+
+      await act(async () => {
+        rejectPending(new DOMException("interrupted by pause()", "AbortError"));
+        await Promise.resolve();
+        await Promise.resolve();
+      });
+
+      expect(play).toHaveBeenCalledTimes(1);
+      expect(getByRole("button", { name: "Continue" })).toBeVisible();
+      play.mockResolvedValue(undefined);
+    });
+
     it("clears startAtChoice once consumed, so a later ordinary reveal isn't also treated as a choice reveal", () => {
       useGateStore.setState({ version: 1, isUnlocked: true });
       render(<FilmStage />);

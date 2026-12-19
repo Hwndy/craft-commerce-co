@@ -221,6 +221,11 @@ export function FilmStage() {
       // cleanup only hide()s the layer, it never pauses, so without this the
       // film's sound keeps playing behind Replay/Continue and on over the
       // collage after Continue (found in review, Greptile, PR #49).
+      // cancelStart() first: if an earlier start() is still waiting on
+      // play(), this pause rejects it with AbortError, and without the
+      // cancel its catch would retry muted and dismiss the choice
+      // (found in review, CodeRabbit, PR #49).
+      useFilmControllerStore.getState().cancelStart();
       videoRef.current?.pause();
       setHasEnded(true);
       useFilmControllerStore.setState({ startAtChoice: false });
