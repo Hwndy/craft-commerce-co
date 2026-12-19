@@ -1089,6 +1089,13 @@ Alternatives considered: keying the skip-`start()` decision directly off the sel
 
 Consequences: `npm run typecheck`/`lint`/`build` all pass; `npm run test` 659/659 (new/updated: `filmControllerStore.test.ts` +1, `FilmStage.test.tsx` +3 — a new `describe("returning-visitor choice (startAtChoice)")` block, `CanvasChrome.test.tsx` +2, `LandingVideo.test.tsx`'s "already-unlocked redirect" describe block rewritten to "returning-visitor choice", 5 tests). Could not run the e2e suite for real in this sandbox (no local Supabase/Docker here) — real CI, and the owner's own next real-device pass, are what actually confirm both the nav-logo click and the Replay/Continue hand-off on a real phone.
 
+**Update, same PR (found in review, Greptile, PR #49): two findings, both fixed.**
+
+1. **The film kept playing behind Replay/Continue on a same-session return.** Replay, browser Back to `/` (Gallery's cleanup only `hide()`s the layer, it never pauses), then the seal again: `revealAtChoice()` showed the choice over a still-running video, and Continue left its sound playing over the collage. Fixed by pausing the video in `FilmStage.tsx` at the moment `startAtChoice` is consumed. New test covers this exact sequence (reveal, hide, revealAtChoice) and was confirmed to fail without the fix.
+2. **The "no playback" choice test could not fail.** It used the default film fixture, whose `hlsMaster` is `null`, and the start effect only calls `start()` when a source exists. The test now uses a real `hlsMaster`, like the ordinary-playback test beside it.
+
+Also renumbered this entry from D-100 to D-101 when merging main, which had taken D-100 for the Enquiries admin (#48), and replaced the `D-10x` placeholders in code comments.
+
 ## Owner questions that block work
 
 List here with a date when asked and the answer when received.

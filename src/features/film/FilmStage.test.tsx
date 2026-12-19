@@ -397,7 +397,7 @@ describe("FilmStage", () => {
     });
   });
 
-  // D-10x: a returning visitor's click-through from the landing seal
+  // D-101: a returning visitor's click-through from the landing seal
   // (LandingVideo.tsx's revealAtChoice()) must land straight on the
   // Replay/Continue screen, not rewatch the film from the start.
   describe("returning-visitor choice (startAtChoice)", () => {

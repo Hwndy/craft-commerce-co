@@ -23,7 +23,7 @@ interface FilmControllerState {
   isAutomaticReveal: boolean;
   /**
    * True only for the one reveal that follows a returning (already-unlocked)
-   * visitor clicking through the landing seal (D-10x). FilmStage (T6) checks
+   * visitor clicking through the landing seal (D-101). FilmStage (T6) checks
    * this once, on that reveal, to jump straight to the Replay/Continue
    * screen instead of starting playback — then clears it immediately, so it
    * never affects a later reveal (nav logo, Gallery's "watch again" card).

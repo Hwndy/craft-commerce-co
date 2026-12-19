@@ -195,7 +195,7 @@ export function FilmStage() {
   // entry sequence's prime()) still need a start attempt — it just won't
   // have gesture credit, so it reliably lands on the play-button fallback.
   //
-  // A returning visitor's click-through (D-10x, startAtChoice) skips this:
+  // A returning visitor's click-through (D-101, startAtChoice) skips this:
   // they've already watched the film once, so this reveal jumps straight
   // to the Replay/Continue screen below (isRevealed && hasEnded &&
   // isUnlocked) instead of starting playback. skippedStartRef — not the
