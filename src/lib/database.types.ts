@@ -475,6 +475,25 @@ export type Database = {
           },
         ];
       };
+      site_publishes: {
+        Row: {
+          id: number;
+          requested_at: string;
+          requested_by: string | null;
+        };
+        ComputedFields: never;
+        Insert: {
+          id?: never;
+          requested_at?: string;
+          requested_by?: string | null;
+        };
+        Update: {
+          id?: never;
+          requested_at?: string;
+          requested_by?: string | null;
+        };
+        Relationships: [];
+      };
       viewpoints: {
         Row: {
           in_guided_path: boolean;
