@@ -82,6 +82,54 @@ describe("CanvasChrome", () => {
     await waitFor(() => expect(useCameraStore.getState().camera.x).toBeCloseTo(-500));
   });
 
+  // Client feedback, 18 Nov 2026 (docs/decisions.md D-102): zoom in/out
+  // across the whole page, not just on the Collage screen.
+  describe("page-wide zoom", () => {
+    it("Zoom in and Zoom out change the real camera zoom about the viewport centre", () => {
+      renderChrome();
+      fireEvent.click(screen.getByRole("button", { name: "Zoom in" }));
+      const zoomedIn = useCameraStore.getState().camera;
+      expect(zoomedIn.zoom).toBeCloseTo(1.3);
+      // The world point under the viewport centre stays put: centre is
+      // (500, 400) on screen, world (500, 400) at zoom 1.
+      expect(zoomedIn.x + 500 / zoomedIn.zoom).toBeCloseTo(500);
+      expect(zoomedIn.y + 400 / zoomedIn.zoom).toBeCloseTo(400);
+
+      fireEvent.click(screen.getByRole("button", { name: "Zoom out" }));
+      expect(useCameraStore.getState().camera.zoom).toBeCloseTo(1);
+    });
+
+    it("shows the zoom buttons in Explore mode too, not only Guided", () => {
+      useGuidedModeStore.setState({ mode: "explore", currentIndex: 0 });
+      renderChrome();
+      expect(screen.getByRole("button", { name: "Zoom in" })).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Zoom out" })).toBeInTheDocument();
+    });
+
+    it("disables Zoom in at the maximum zoom and Zoom out at the minimum", () => {
+      const { min, max } = useCameraStore.getState().zoomLimits;
+      useCameraStore.setState({ camera: { x: 0, y: 0, zoom: max } });
+      const { unmount } = renderChrome();
+      expect(screen.getByRole("button", { name: "Zoom in" })).toBeDisabled();
+      expect(screen.getByRole("button", { name: "Zoom out" })).toBeEnabled();
+      unmount();
+
+      useCameraStore.setState({ camera: { x: 0, y: 0, zoom: min } });
+      renderChrome();
+      expect(screen.getByRole("button", { name: "Zoom out" })).toBeDisabled();
+      expect(screen.getByRole("button", { name: "Zoom in" })).toBeEnabled();
+    });
+
+    it("disables Zoom in straight after the press that reaches the limit, without waiting for the poll", () => {
+      const { max } = useCameraStore.getState().zoomLimits;
+      useCameraStore.setState({ camera: { x: 0, y: 0, zoom: max / 1.1 } });
+      renderChrome();
+      fireEvent.click(screen.getByRole("button", { name: "Zoom in" }));
+      expect(useCameraStore.getState().camera.zoom).toBeCloseTo(max);
+      expect(screen.getByRole("button", { name: "Zoom in" })).toBeDisabled();
+    });
+  });
+
   it("clicking a minimap region flies the camera there", async () => {
     renderChrome();
     const minimap = screen.getByRole("img", { name: "Minimap" });

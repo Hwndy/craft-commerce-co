@@ -105,9 +105,9 @@ describe("CollageChrome", () => {
     const { queryClient } = renderCollageChrome();
 
     // The Circle/Diagonal-strips toggle was removed (docs/decisions.md
-    // D-71, client feedback) — "Zoom in" is the stable sync point for
-    // "the chrome has rendered" now.
-    await screen.findByRole("button", { name: "Zoom in" });
+    // D-71, client feedback) and zoom moved to CanvasChrome (D-102) —
+    // "Recentre" is the stable sync point for "the chrome has rendered" now.
+    await screen.findByRole("button", { name: "Recentre" });
     expect(screen.queryByRole("button", { name: "All" })).not.toBeInTheDocument();
 
     photos.push(onePhoto("set-b", "On location"));
@@ -124,18 +124,14 @@ describe("CollageChrome", () => {
     expect(useCollageViewStore.getState().activeShootId).toBeNull();
   });
 
-  it("Zoom in/out and Recentre move the real camera", async () => {
+  it("Recentre moves the real camera, and zoom is no longer duplicated here (D-102)", async () => {
     setCameraNearCollage();
     renderCollageChrome();
-    await screen.findByRole("button", { name: "Zoom in" });
-
-    const before = useCameraStore.getState().camera.zoom;
-    fireEvent.click(screen.getByRole("button", { name: "Zoom in" }));
-    expect(useCameraStore.getState().camera.zoom).toBeGreaterThan(before);
-
-    const zoomedIn = useCameraStore.getState().camera.zoom;
-    fireEvent.click(screen.getByRole("button", { name: "Zoom out" }));
-    expect(useCameraStore.getState().camera.zoom).toBeLessThan(zoomedIn);
+    await screen.findByRole("button", { name: "Recentre" });
+    // Page-wide zoom lives in CanvasChrome now; a second pair here would
+    // put two same-named buttons on screen at once.
+    expect(screen.queryByRole("button", { name: "Zoom in" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Zoom out" })).not.toBeInTheDocument();
 
     useCameraStore.getState().setCamera({ x: 999, y: 999, zoom: 2 });
     fireEvent.click(screen.getByRole("button", { name: "Recentre" }));

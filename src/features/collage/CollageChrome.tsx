@@ -3,8 +3,6 @@ import { useEffect, useState } from "react";
 import { nearestViewpoint } from "@/canvas/nearestViewpoint";
 import { useCameraStore } from "@/canvas/store";
 import { cameraForViewpoint, getViewpoint, listViewpoints } from "@/canvas/viewpoints";
-import { zoomAtViewportCenter, ZOOM_STEP_FACTOR } from "@/canvas/zoomControl";
-import { IconButton } from "@/components/brand/IconButton";
 import { Button } from "@/components/ui/button";
 
 import { useCollageViewStore } from "./collageViewStore";
@@ -15,7 +13,8 @@ const POLL_MS = 200;
 
 /**
  * Fixed, screen-anchored chrome for the Collage screen only (shoot-filter
- * chips, zoom + Recentre) — docs/decisions.md D-45. The Circle/Diagonal-
+ * chips, Recentre) — docs/decisions.md D-45. Zoom in/out is page-wide now
+ * and lives in CanvasChrome (D-102). The Circle/Diagonal-
  * strips toggle this used to render was removed per the client's own
  * feedback (D-71) — the collage is diagonal strips only now. Rendered as
  * a SIBLING of <Board> in Gallery.tsx, never a descendant,
@@ -113,19 +112,17 @@ export function CollageChrome() {
         </div>
       )}
 
-      {/* Stacked above CanvasChrome's Home (bottom-20 right-4), not beside
-       * it. Same bg-shop-cream/90 backing as the shoot-filter row above,
-       * and for the same reason — this cluster had none either. */}
+      {/* Stacked above CanvasChrome's zoom + Home cluster (bottom-20
+       * right-4), not beside it. Same bg-shop-cream/90 backing as the
+       * shoot-filter row above, and for the same reason — this cluster had
+       * none either. The zoom in/out buttons that used to sit here moved
+       * to CanvasChrome so they work on every region, not just the
+       * collage (client feedback, docs/decisions.md D-102); keeping a
+       * second pair here would put two "Zoom in" buttons on screen. */}
       <div
         data-collage-chrome
         className="pointer-events-auto absolute bottom-36 right-4 flex items-center gap-2 rounded-full border border-shop-ink/10 bg-shop-cream/90 p-1.5 backdrop-blur-sm"
       >
-        <IconButton variant="chrome-pill-outline" aria-label="Zoom out" size="sm" onClick={() => zoomAtViewportCenter(1 / ZOOM_STEP_FACTOR)}>
-          −
-        </IconButton>
-        <IconButton variant="chrome-pill-outline" aria-label="Zoom in" size="sm" onClick={() => zoomAtViewportCenter(ZOOM_STEP_FACTOR)}>
-          +
-        </IconButton>
         {/* Not labelled "Home": CanvasChrome already has a real "Home" button
          * (flies to landing) visible at the same time — this one only
          * recentres on the collage itself, so it needs its own name both
