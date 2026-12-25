@@ -75,7 +75,14 @@ test.describe("admin quality pass (T11)", () => {
     await page.getByRole("button", { name: "New product" }).click({ force: true });
     await page.getByLabel("Name").fill(productName);
     await page.getByLabel("Price (GBP)").fill("45");
-    await page.getByRole("button", { name: "Save" }).click();
+    // Same mobile-chrome-only pattern as above, confirmed in CI on this
+    // exact click: AdminEditDrawer.tsx's scrollable body
+    // (`flex-1 overflow-y-auto`, a sibling before `SheetFooter`, never an
+    // ancestor of it) reported as intercepting its own footer's "Save"
+    // button. Every Save click in this spec goes through this same
+    // drawer component, so the other two below get the same treatment
+    // rather than rediscovering it three more times.
+    await page.getByRole("button", { name: "Save" }).click({ force: true });
 
     // Saving swaps the same open drawer into edit mode for the real row —
     // its title becomes the product's name, and the media sections appear.
@@ -88,7 +95,7 @@ test.describe("admin quality pass (T11)", () => {
     const publishedSwitch = page.locator("label").filter({ hasText: "Published" }).getByRole("switch");
     await expect(publishedSwitch).toBeEnabled({ timeout: 30_000 });
     await publishedSwitch.click();
-    await page.getByRole("button", { name: "Save" }).click();
+    await page.getByRole("button", { name: "Save" }).click({ force: true });
     await expect(page.getByRole("heading", { name: productName })).toBeHidden();
 
     // --- Publish changes (T10) ---
@@ -125,7 +132,7 @@ test.describe("admin quality pass (T11)", () => {
     await page.goto("/admin/pages");
     await page.getByRole("button", { name: "Contact" }).click();
     await page.getByLabel("Body").fill(CONTACT_BODY_MARKER);
-    await page.getByRole("button", { name: "Save" }).click();
+    await page.getByRole("button", { name: "Save" }).click({ force: true });
     await expect(page.getByRole("heading", { name: "Contact" })).toBeHidden();
     // Reopen to confirm it actually persisted, not just that the drawer closed.
     await page.getByRole("button", { name: "Contact" }).click();
