@@ -25,6 +25,23 @@ const CONTACT_BODY_MARKER = "E2E quality-pass check — contact body edit.";
  * e2e/accessibility.spec.ts's D-27 WebKit skip is about).
  */
 test.describe("admin quality pass (T11)", () => {
+  // Found in CI (mobile-chrome only, PR #53, confirmed against a real
+  // trace): once this test reaches "Site updating" (PublishPanel.tsx),
+  // its status line shows a continuously `animate-pulse`-d dot for the
+  // rest of the run. Only headless Chromium's mobile-emulation project
+  // treated that as making the top bar (and, transitively, the page
+  // below it) never settle — "New product" and later clicks kept timing
+  // out with a 30s "waiting for element to be stable"/"intercepts
+  // pointer events" loop, alternating between the real target and its
+  // ancestors, even after the top-bar layout itself was fixed to not
+  // overflow (same PR, AdminShell.tsx). webkit, mobile-safari and desktop
+  // chromium never showed it. The app already has a reduced-motion path
+  // for this exact dot (`motion-reduce:animate-none`) — using it here
+  // removes the animation Chromium was tripping on, scoped to this file
+  // only, so no other spec's real-motion assertions are affected.
+  test.use({ reducedMotion: "reduce" });
+
+
   test("sign in, create and publish a product, see it live, edit a page, export enquiries, sign out, non-admin blocked", async ({
     page,
   }, testInfo) => {
@@ -36,16 +53,9 @@ test.describe("admin quality pass (T11)", () => {
 
     await signInAsAdmin(page, ADMIN_EMAIL, TEST_PASSWORD);
 
-    // Found in CI (mobile-chrome, PR #53): clicking "New product" right
-    // after sign-in could land on AdminShell's top bar instead, timing
-    // out. Confirmed by reproducing the layout standalone — the top bar's
-    // height genuinely depends on PublishPanel's async status text ("Site
-    // updating…"/"Couldn't load…" wrap to two lines at this width, taller
-    // by ~20px than "Not published yet."/"Last published…"), and it
-    // starts in its own, equally tall "Checking…" state that resolves
-    // moments after mount — a real layout shift right as the page becomes
-    // interactive. Waiting past it removes that window before touching
-    // anything else on the page.
+    // PublishPanel's status line starts in a "Checking…" pending state
+    // and resolves moments after mount — wait past it before the first
+    // click so the rest of this test isn't racing that initial fetch.
     await expect(
       page.locator("[data-publish-panel]").getByRole("status")
     ).not.toHaveText(/Checking when the site was last published/);
