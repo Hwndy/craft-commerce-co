@@ -225,6 +225,16 @@ jobs:
         # mobile-chrome/mobile-safari (playwright.config.ts) reuse the same
         # chromium/webkit binaries installed above, just with different
         # device emulation — no extra browser install needed.
+        #
+        # SUPABASE_URL/SUPABASE_SERVICE_ROLE_KEY: e2e/admin-mfa.spec.ts
+        # creates its own throwaway admin account per project/retry
+        # directly (found in review, Greptile, PR #53 — a pre-seeded
+        # shared account collided across the four parallel projects), so
+        # it needs the same local-stack-only service-role access the seed
+        # steps above already use.
+        env:
+          SUPABASE_URL: ${{ env.API_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ env.SERVICE_ROLE_KEY }}
         run: npx playwright test --project=chromium --project=webkit --project=mobile-chrome --project=mobile-safari
 
       - name: Stop local Supabase stack

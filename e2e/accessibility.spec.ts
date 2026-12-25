@@ -156,6 +156,10 @@ test.describe("accessibility", () => {
   // for the first time across T5-T9.
   test("/admin/login has no serious or critical violations", async ({ page }) => {
     await page.goto("/admin/login");
+    // Found in review (Greptile, PR #53): AdminLogin is lazy-loaded behind
+    // an empty Suspense fallback, so running axe immediately could scan a
+    // still-blank page and pass trivially. Wait for the real form first.
+    await expect(page.getByRole("heading", { name: "ALL LIFE admin" })).toBeVisible();
     const results = await new AxeBuilder({ page }).analyze();
     expect(seriousOrCritical(results.violations), JSON.stringify(results.violations, null, 2)).toEqual(
       []

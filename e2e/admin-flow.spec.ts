@@ -64,9 +64,22 @@ test.describe("admin quality pass (T11)", () => {
     // publish, or the rate-limit toast) proves the control itself works;
     // re-proving the rate limit's own behaviour is adminPublish.test.ts's
     // job, not this e2e spec's.
+    //
+    // Found in review (Greptile, PR #53): matching both the status line's
+    // text AND a rate-limit toast's text with one `getByText(regex)` broke
+    // under exactly the scenario this was meant to tolerate — once another
+    // project had already published, the status line shows "Last
+    // published"/"Site updating" *before* this click, and a rate-limited
+    // click adds a toast with "published less than a minute ago" on top,
+    // so the single locator resolves to two visible matches at once and
+    // `toBeVisible()` fails. PublishPanel's own status line
+    // (`[data-publish-panel]`'s `role="status"`) always shows exactly one
+    // of "Not published yet"/"Site updating"/"Last published" once it's
+    // loaded, regardless of which project's click actually landed, so
+    // checking that alone is enough and never ambiguous.
     await page.getByRole("button", { name: "Publish changes" }).click();
     await expect(
-      page.getByText(/Last published|Site updating|published less than a minute ago/)
+      page.locator("[data-publish-panel]").getByRole("status").filter({ hasText: /Last published|Site updating/ })
     ).toBeVisible();
 
     // --- See it on the public site (the list view — no film/canvas needed) ---
