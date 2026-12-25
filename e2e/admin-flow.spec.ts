@@ -36,6 +36,20 @@ test.describe("admin quality pass (T11)", () => {
 
     await signInAsAdmin(page, ADMIN_EMAIL, TEST_PASSWORD);
 
+    // Found in CI (mobile-chrome, PR #53): clicking "New product" right
+    // after sign-in could land on AdminShell's top bar instead, timing
+    // out. Confirmed by reproducing the layout standalone — the top bar's
+    // height genuinely depends on PublishPanel's async status text ("Site
+    // updating…"/"Couldn't load…" wrap to two lines at this width, taller
+    // by ~20px than "Not published yet."/"Last published…"), and it
+    // starts in its own, equally tall "Checking…" state that resolves
+    // moments after mount — a real layout shift right as the page becomes
+    // interactive. Waiting past it removes that window before touching
+    // anything else on the page.
+    await expect(
+      page.locator("[data-publish-panel]").getByRole("status")
+    ).not.toHaveText(/Checking when the site was last published/);
+
     // --- Create a product (metadata only — no media section until it's a real row) ---
     await page.getByRole("button", { name: "New product" }).click();
     await page.getByLabel("Name").fill(productName);
