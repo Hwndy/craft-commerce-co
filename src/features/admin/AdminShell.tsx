@@ -82,8 +82,19 @@ export function AdminShell() {
             shows at every size, so the owner can publish from whichever
             section they just edited. The 2FA and sign-out buttons show on
             phones only: the sidebar's own account cluster isn't rendered
-            at this breakpoint, so this is mobile's only way to reach them. */}
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border p-3">
+            at this breakpoint, so this is mobile's only way to reach them.
+            Found in CI (mobile-chrome, PR #53, real screenshot evidence):
+            below md, PublishPanel's status text (e.g. "Site updating.
+            Published 25 Dec 2026, 10:38.") plus both button groups could
+            exceed the viewport width without ever wrapping — `flex-wrap`
+            on a `justify-between` row only wraps once content provably
+            can't fit on one line, and with this exact status text it
+            didn't, pushing every page's own "New product"/equivalent
+            header button fully off-screen. Stacking unconditionally below
+            md (where the second group exists at all) removes the
+            wrap/overflow question entirely, rather than relying on it
+            staying just inside a threshold that depends on live data. */}
+        <div className="flex flex-col gap-2 border-b border-border p-3 md:flex-row md:flex-wrap md:items-center md:justify-between">
           <PublishPanel />
           <div className="flex items-center gap-2 md:hidden">
             <Button variant="pill-outline" size="sm" onClick={() => navigate("/admin/mfa-setup")}>
