@@ -14,7 +14,7 @@ const ADMIN_EMAIL = "e2e-admin@example.test";
 const NONADMIN_EMAIL = "e2e-nonadmin@example.test";
 const TEST_PASSWORD = "e2e-not-a-real-secret!";
 
-const CONTACT_BODY_MARKER = "E2E quality-pass check — contact body edit.";
+const SEO_TITLE_MARKER = "E2E quality-pass check — SEO title edit.";
 
 /**
  * Phase 4 T11's golden path (phases/PHASE-4-admin-cms.md): sign in, create
@@ -39,8 +39,15 @@ test.describe("admin quality pass (T11)", () => {
     // Unique per test run/project — chromium/webkit/mobile-chrome/
     // mobile-safari all run this same spec in parallel against one
     // shared local Supabase stack, so a fixed name would make the
-    // /list/shop-floor check below ambiguous between runs.
-    const productName = `E2E Admin Flow Test Belt ${testInfo.testId}`;
+    // /list/shop-floor check below ambiguous between runs. Found in
+    // review (CodeRabbit, PR #53): `testInfo.testId` alone stays the
+    // same across retries of the same test, so a retry that got far
+    // enough to create this product before an unrelated later step
+    // failed would create a second, identically-named row on the retry
+    // (same name, a different auto-deduplicated slug) — leaving the
+    // public-list check below matching two links instead of one.
+    // `testInfo.retry` keeps every attempt's own name distinct too.
+    const productName = `E2E Admin Flow Test Belt ${testInfo.testId}-${testInfo.retry}`;
 
     await signInAsAdmin(page, ADMIN_EMAIL, TEST_PASSWORD);
 
@@ -107,21 +114,21 @@ test.describe("admin quality pass (T11)", () => {
     // re-proving the rate limit's own behaviour is adminPublish.test.ts's
     // job, not this e2e spec's.
     //
-    // Found in review (Greptile, PR #53): matching both the status line's
-    // text AND a rate-limit toast's text with one `getByText(regex)` broke
-    // under exactly the scenario this was meant to tolerate — once another
-    // project had already published, the status line shows "Last
-    // published"/"Site updating" *before* this click, and a rate-limited
-    // click adds a toast with "published less than a minute ago" on top,
-    // so the single locator resolves to two visible matches at once and
-    // `toBeVisible()` fails. PublishPanel's own status line
-    // (`[data-publish-panel]`'s `role="status"`) always shows exactly one
-    // of "Not published yet"/"Site updating"/"Last published" once it's
-    // loaded, regardless of which project's click actually landed, so
-    // checking that alone is enough and never ambiguous.
+    // Found in review (CodeRabbit, PR #53): the status line alone doesn't
+    // prove *this* click's own attempt did anything — if another project
+    // already published, the status line already reads "Last
+    // published"/"Site updating" before this click even happens, so an
+    // unrelated failure on this specific request (an RPC/network error,
+    // which PublishPanel only ever surfaces as a toast) would leave the
+    // status line unchanged and this assertion would still pass. Asserting
+    // on the toast instead ties the check to this click's own outcome:
+    // adminPublish.ts's onPublish only ever shows the success toast or the
+    // cooldown-specific one on an expected result, and a genuine,
+    // unexpected failure shows neither (PublishPanel.tsx, adminPublish.ts
+    // publishErrorMessage's cooldown vs. generic branches).
     await page.getByRole("button", { name: "Publish changes" }).click();
     await expect(
-      page.locator("[data-publish-panel]").getByRole("status").filter({ hasText: /Last published|Site updating/ })
+      page.getByText(/Publishing your changes\. The site usually updates within a few minutes\.|The site was published less than a minute ago\./)
     ).toBeVisible();
 
     // --- See it on the public site (the list view — no film/canvas needed) ---
@@ -129,14 +136,24 @@ test.describe("admin quality pass (T11)", () => {
     await expect(page.getByRole("link").filter({ hasText: productName })).toBeVisible();
 
     // --- Edit a page ---
+    // Found in review (CodeRabbit, PR #53): editing Contact's own body
+    // here mutated the exact row e2e/contact.spec.ts reads concurrently
+    // (fullyParallel, one shared local Supabase stack), with nothing to
+    // restore it afterwards — a later contact.spec.ts run, on any
+    // project, for the rest of the whole suite, could land after this
+    // edit and fail to find the real seeded copy. "Home"'s SEO title
+    // exercises the same generic edit-drawer-persists flow this step is
+    // actually after, and nothing public reads it yet (home metadata
+    // wiring is Phase 5), so there's no shared row — and no race — left
+    // to cause.
     await page.goto("/admin/pages");
-    await page.getByRole("button", { name: "Contact" }).click();
-    await page.getByLabel("Body").fill(CONTACT_BODY_MARKER);
+    await page.getByRole("button", { name: "Home" }).click();
+    await page.getByLabel("SEO title").fill(SEO_TITLE_MARKER);
     await page.getByRole("button", { name: "Save" }).click({ force: true });
-    await expect(page.getByRole("heading", { name: "Contact" })).toBeHidden();
+    await expect(page.getByRole("heading", { name: "Home" })).toBeHidden();
     // Reopen to confirm it actually persisted, not just that the drawer closed.
-    await page.getByRole("button", { name: "Contact" }).click();
-    await expect(page.getByLabel("Body")).toHaveValue(CONTACT_BODY_MARKER);
+    await page.getByRole("button", { name: "Home" }).click();
+    await expect(page.getByLabel("SEO title")).toHaveValue(SEO_TITLE_MARKER);
     await page.keyboard.press("Escape");
 
     // --- Export enquiries ---

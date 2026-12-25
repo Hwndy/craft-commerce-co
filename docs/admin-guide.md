@@ -55,7 +55,9 @@ Go to **Products** to see every belt in your catalogue.
   video** to choose files from your phone or computer. Each one uploads
   and shows its progress; you'll see "Done" once it's finished.
 - **Publish it**: a product needs a poster picture before you can turn on
-  **Published** — until then it's saved but not visible on the site.
+  **Published** — until then it's saved but not visible on the site. The
+  poster and the **Published** switch only take effect once you select
+  **Save** — turning the switch on by itself doesn't publish it.
 - **Reorder**: use the up/down arrows next to a product to move it earlier
   or later in the list.
 - **Mark as available, made to order, or sold**, and **on sale**: these are
@@ -76,7 +78,8 @@ behind-the-scenes shoot).
   Then upload the pictures that belong to it.
 - **Reorder photos within a set**, and **edit a photo's caption or date**,
   from the set's own page.
-- **Publish or unpublish a set** to show or hide it on the site.
+- **Publish or unpublish a set** to show or hide it on the site — this only
+  takes effect once you select **Save** on the set's own page.
 
 The film itself (the short video visitors watch when they first arrive) is
 shown here too, but read-only — replacing it needs a developer's help, so
@@ -94,6 +97,11 @@ site, plus its own search-result title and description. A live preview
 below the form shows roughly how it'll look as you type. Select **Save**
 when you're happy.
 
+The search-result title and description fields can be saved on both
+Contact and Home, but they don't appear in search results yet — that
+wiring is planned for a later phase, so treat them as a draft for now
+rather than something live.
+
 [Screenshot: the Contact page editor with its live preview]
 
 ## 6. Layout
@@ -106,9 +114,9 @@ numbers.
 
 **Auto layout** regenerates a tidy ring-and-spiral arrangement automatically
 if things get messy. There's no drag-and-drop here — everything is typed
-numbers — and a few of today's items don't yet read these numbers live on
-the site, so a change here doesn't always show up straight away; ask if
-you're not sure whether a particular item does yet.
+numbers — and nothing on the public site reads these numbers yet, so a
+change here doesn't show up on the board at all for now; ask if you're not
+sure whether that's changed for a particular item.
 
 ## 7. Enquiries
 
@@ -131,15 +139,25 @@ enquiry form.
 ## 8. Publishing changes
 
 Whatever section you're in, the **Publish changes** button in the top bar
-sends your edits live.
+rebuilds the public site with whatever you've already saved — it doesn't
+hold your edits for you, and it doesn't save anything itself. A product,
+photo set or page you haven't saved yet stays unsaved; pressing this
+button won't save it. Contact's wording is the one exception worth
+knowing about: saving it updates what the public Contact page shows
+straight away, before you've pressed **Publish changes** at all, so only
+save it once you're happy for visitors to see it.
 
 [Screenshot: the "Publish changes" button and status line]
 
 The text next to the button tells you what's happening: "Not published
 yet", "Site updating" for a few minutes after you publish, or "Last
-published [time]" once it's done. You can only publish once a minute, so a
-second press right after the first won't do anything extra — just wait a
-moment and try again if you need to.
+published [time]" once it's done. That records that a publish was
+requested at that time, not a confirmation that the rebuild itself
+finished successfully — if the site doesn't look updated a few minutes
+after "Last published" changes, get in touch rather than assuming
+something's wrong with this screen. You can only publish once a minute,
+so a second press right after the first won't do anything extra — just
+wait a moment and try again if you need to.
 
 ## 9. Signing out
 
