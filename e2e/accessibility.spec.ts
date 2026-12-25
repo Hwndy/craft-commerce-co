@@ -1,6 +1,8 @@
 import AxeBuilder from "@axe-core/playwright";
 import { test, expect } from "@playwright/test";
 
+import { signInAsAdmin } from "./helpers/admin";
+
 function seriousOrCritical(violations: { impact?: string | null }[]) {
   return violations.filter((v) => v.impact === "serious" || v.impact === "critical");
 }
@@ -142,6 +144,27 @@ test.describe("accessibility", () => {
     await page.goto("/gallery/shop/sample-belt-no-5");
     await expect(page.getByRole("dialog")).toBeVisible();
 
+    const results = await new AxeBuilder({ page }).analyze();
+    expect(seriousOrCritical(results.violations), JSON.stringify(results.violations, null, 2)).toEqual(
+      []
+    );
+  });
+
+  // Phase 4 T11 (quality pass): docs/05-testing-and-quality.md's own
+  // layer table already lists "admin" as an axe target — never actually
+  // checked before now, since T3's admin shell only reached a real page
+  // for the first time across T5-T9.
+  test("/admin/login has no serious or critical violations", async ({ page }) => {
+    await page.goto("/admin/login");
+    const results = await new AxeBuilder({ page }).analyze();
+    expect(seriousOrCritical(results.violations), JSON.stringify(results.violations, null, 2)).toEqual(
+      []
+    );
+  });
+
+  test("/admin/products, signed in, has no serious or critical violations", async ({ page }) => {
+    await signInAsAdmin(page, "e2e-admin@example.test", "e2e-not-a-real-secret!");
+    await expect(page.getByRole("heading", { name: "Products" })).toBeVisible();
     const results = await new AxeBuilder({ page }).analyze();
     expect(seriousOrCritical(results.violations), JSON.stringify(results.violations, null, 2)).toEqual(
       []

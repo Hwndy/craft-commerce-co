@@ -177,6 +177,16 @@ jobs:
             --zone=wall --region=shop-wall --sort-order=1 \
             --node-x=1880 --node-y=1020
 
+      # Phase 4 T11 (quality pass): e2e/admin-flow.spec.ts and
+      # e2e/admin-mfa.spec.ts need an admin account to sign in as, and the
+      # CSV-export step needs a real enquiry row — same reasoning as the
+      # photo/product seed steps above, never the real staging project.
+      - name: Seed e2e test admin users and an enquiry
+        env:
+          SUPABASE_URL: ${{ env.API_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ env.SERVICE_ROLE_KEY }}
+        run: npx tsx scripts/seed-admin-e2e.ts
+
       - name: Build (against the local Supabase stack)
         env:
           VITE_SUPABASE_URL: ${{ env.API_URL }}
@@ -192,6 +202,21 @@ jobs:
           # — never set for the real Vercel deployment.
           VITE_E2E_TEST_ROUTES: "true"
         run: npm run build
+
+      # Phase 4 T11 security check: AGENTS.md rule 4 ("the service-role
+      # key is only ever used in local scripts and Edge Functions") is
+      # structurally enforced by Vite only exposing VITE_-prefixed vars to
+      # the client — but this greps the real build output for CI's own
+      # actual (ephemeral, throwaway) service-role key value anyway, as a
+      # genuine check rather than an assumption.
+      - name: Confirm the service-role key never reached the client bundle
+        env:
+          SERVICE_ROLE_KEY: ${{ env.SERVICE_ROLE_KEY }}
+        run: |
+          if grep -r "$SERVICE_ROLE_KEY" dist/; then
+            echo "::error::Service-role key leaked into the built bundle"
+            exit 1
+          fi
 
       - name: Install Playwright browsers
         run: npx playwright install --with-deps chromium webkit

@@ -52,9 +52,9 @@
 - [ ] Audit log screen (FR-7.7, optional): who changed what and when.
 
 ### T11. Quality pass
-- [ ] Playwright: sign in, create a product with uploads, publish, see it on the public site; edit a page; export enquiries; sign out; non-admin blocked. Run on the mobile-safari project.
-- [ ] Security checks: service-role key absent from the bundle (search the build output), RLS tests green, MFA works.
-- [ ] Write `docs/admin-guide.md` in plain English with screenshots placeholders for the owner.
+- [x] Playwright: sign in, create a product with uploads, publish, see it on the public site; edit a page; export enquiries; sign out; non-admin blocked. Run on the mobile-safari project. (docs/decisions.md D-104 — `e2e/admin-flow.spec.ts`, seeded via `scripts/seed-admin-e2e.ts`; "see it on the public site" uses `/list/shop-floor`, not the spatial canvas/film, to run cleanly on mobile-safari per D-27)
+- [x] Security checks: service-role key absent from the bundle (search the build output), RLS tests green, MFA works. (D-104 — a real CI grep of `dist/` for the service-role key; RLS already proven per-table by pgTAP since earlier tasks; `e2e/admin-mfa.spec.ts` is a genuine enrol-then-challenge round trip with real TOTP codes, no mock)
+- [x] Write `docs/admin-guide.md` in plain English with screenshots placeholders for the owner. (D-104)
 - [ ] Run `/finish-phase 4`.
 
 ## Acceptance criteria
