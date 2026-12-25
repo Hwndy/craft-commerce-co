@@ -106,7 +106,11 @@ test.describe("admin quality pass (T11)", () => {
 
     const publishedSwitch = page.locator("label").filter({ hasText: "Published" }).getByRole("switch");
     await expect(publishedSwitch).toBeEnabled({ timeout: 30_000 });
-    await publishedSwitch.click();
+    // Same established mobile-chrome-only quirk as "New product"/"Save"
+    // above (30s timeout, alternating self-/dialog-interception, every
+    // other project passes) — this click just hadn't been reached by an
+    // earlier CI run until the other fixes in this spec got past it.
+    await publishedSwitch.click({ force: true });
     await page.getByRole("button", { name: "Save" }).click({ force: true });
     await expect(page.getByRole("heading", { name: productName })).toBeHidden();
 

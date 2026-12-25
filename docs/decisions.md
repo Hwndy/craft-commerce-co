@@ -1155,6 +1155,8 @@ Consequences: `npm run typecheck`/`lint`/`test`/`build` all pass. Couldn't run a
 
 **Ninth amendment (same PR #53, Greptile review)** — one more genuine finding, on the Eighth amendment's own `docs/admin-guide.md` wording: calling Contact's immediate-on-Save behaviour "the one exception" was itself wrong. Confirmed in `src/features/shop/lib/queries.ts` and `src/features/collage/lib/queries.ts`: the public shop and photo-set queries read Supabase directly, filtered on `published`, exactly like the Contact query — a published product or photo set goes live the moment it's saved, same as Contact, with "Publish changes" no more involved for them than for Contact. Reworded to say so for all three rather than singling Contact out.
 
+**Tenth amendment (same PR #53, seventh real CI run)** — the drawer-animation-wait fix worked: chromium, webkit and mobile-safari all passed this run. mobile-chrome failed again, 30s, on a click never previously force-clicked — the "Published" switch (line 109) — alternating interception between the product description field, the switch's own label, and the dialog itself: the exact same pattern as "New product" and every "Save" click, just not yet reached by an earlier run before those fixes got the test this far. Applied the same `{ force: true }`.
+
 ## Owner questions that block work
 
 List here with a date when asked and the answer when received.
