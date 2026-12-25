@@ -35,8 +35,16 @@ test.describe("film controls (D-45 reskin: CC + Speed)", () => {
   // test fixture (docs/decisions.md D-45) - CC has nothing to toggle, so it
   // must not render rather than show a dead control. A captioned fixture is
   // needed to exercise the toggle itself; see the owner note in FilmControls.
+  //
+  // Found in CI (PR #53): without `exact`, this is a case-insensitive
+  // substring match against every button's accessible name on the whole
+  // page — this app is one spatial canvas, so /gallery also renders
+  // Shop's product cards, and e2e/admin-flow.spec.ts's own products are
+  // named "... <hex testId> ..."; on the run that failed, one test's hex
+  // testId happened to contain "cc" (e.g. "...-cca10ba8...-0"), and that
+  // product card's own accessible name — not a CC button at all — matched.
   test("CC is not offered for a film with no captions track", async ({ page }) => {
     await revealFilm(page);
-    await expect(page.getByRole("button", { name: "CC" })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "CC", exact: true })).toHaveCount(0);
   });
 });
