@@ -1,0 +1,15 @@
+version: 2
+secret:
+  ignored_matches:
+    # Phase 4 T11 (docs/decisions.md D-104): a fixed, deliberately-fake
+    # password constant for throwaway e2e test accounts, used in
+    # scripts/seed-admin-e2e.ts, e2e/admin-flow.spec.ts and
+    # e2e/admin-mfa.spec.ts. It only ever unlocks a local/CI Supabase
+    # stack that's destroyed every run — never a real project — the same
+    # non-sensitivity class as this repo's own CI-only
+    # `VITE_OWNER_EMAIL: owner-ci@example.com` placeholder. GitGuardian's
+    # "Generic Password" detector has no way to know that; this is the
+    # documented, non-evasive way to tell it so, rather than obscuring
+    # the literal string to dodge the scanner.
+    - name: "e2e test-only fixed password (not a real secret — see docs/decisions.md D-104)"
+      match: "e2e-not-a-real-secret!"
