@@ -55,3 +55,21 @@ export async function clickVisibleButton(
   if (index === -1) throw new Error(`No visible button named "${name}"`);
   await buttons.nth(index).click();
 }
+
+/**
+ * Found in CI (PR #53, every project — chromium/webkit/mobile-safari/
+ * mobile-chrome — not just the mobile-chrome-only quirk documented at
+ * e2e/admin-flow.spec.ts's "New product" click): a `{ force: true }`
+ * click skips Playwright's own "stable" actionability wait, which is
+ * what normally waits out AdminEditDrawer's 500ms slide-in (Radix's
+ * `sheetVariants`: `animate-in slide-in-from-right duration-500`,
+ * confirmed present and still running in the CI trace at the moment a
+ * force-clicked "Save" failed with "Element is outside of the
+ * viewport" — the drawer was still sliding in from off-screen). Call
+ * this right after a click that opens an `AdminEditDrawer`, before any
+ * `{ force: true }` click inside it, so that click lands once the
+ * drawer has actually finished sliding into place.
+ */
+export async function waitForDrawerOpenAnimation(page: Page): Promise<void> {
+  await page.getByRole("dialog").evaluate((el) => Promise.all(el.getAnimations().map((a) => a.finished)));
+}

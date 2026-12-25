@@ -3,7 +3,7 @@ import { fileURLToPath } from "node:url";
 
 import { test, expect } from "@playwright/test";
 
-import { clickVisibleButton, signInAsAdmin } from "./helpers/admin";
+import { clickVisibleButton, signInAsAdmin, waitForDrawerOpenAnimation } from "./helpers/admin";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const UPLOAD_FIXTURE = path.join(__dirname, "fixtures", "admin-upload-test.png");
@@ -80,6 +80,11 @@ test.describe("admin quality pass (T11)", () => {
     // it (the product actually appearing, filled in, saved) still
     // exercises and asserts the real behaviour.
     await page.getByRole("button", { name: "New product" }).click({ force: true });
+    // Found in CI (PR #53, every project): a force-click skips the wait
+    // that would otherwise let AdminEditDrawer's 500ms slide-in finish
+    // first — see waitForDrawerOpenAnimation's own comment for the full
+    // trace evidence.
+    await waitForDrawerOpenAnimation(page);
     await page.getByLabel("Name").fill(productName);
     await page.getByLabel("Price (GBP)").fill("45");
     // Same mobile-chrome-only pattern as above, confirmed in CI on this
@@ -148,6 +153,9 @@ test.describe("admin quality pass (T11)", () => {
     // to cause.
     await page.goto("/admin/pages");
     await page.getByRole("button", { name: "Home" }).click();
+    // Same drawer, freshly opened again — same wait needed before the
+    // force-clicked Save below (see waitForDrawerOpenAnimation).
+    await waitForDrawerOpenAnimation(page);
     await page.getByLabel("SEO title").fill(SEO_TITLE_MARKER);
     await page.getByRole("button", { name: "Save" }).click({ force: true });
     await expect(page.getByRole("heading", { name: "Home" })).toBeHidden();
