@@ -142,10 +142,11 @@ Whatever section you're in, the **Publish changes** button in the top bar
 rebuilds the public site with whatever you've already saved — it doesn't
 hold your edits for you, and it doesn't save anything itself. A product,
 photo set or page you haven't saved yet stays unsaved; pressing this
-button won't save it. Contact's wording is the one exception worth
-knowing about: saving it updates what the public Contact page shows
-straight away, before you've pressed **Publish changes** at all, so only
-save it once you're happy for visitors to see it.
+button won't save it. The reverse is also worth knowing: selecting
+**Save** on a published product, a published photo set, or the Contact
+page updates what visitors see straight away, before you've pressed
+**Publish changes** at all — so only save any of those once you're happy
+for visitors to see the change.
 
 [Screenshot: the "Publish changes" button and status line]
 
